@@ -1,7 +1,12 @@
 <?php 
 
 return [
-    'covers'    => ['domicilio','ocurre'],
+    'covers'    => ['domicilio','ocurre','domicilio_aliado'],
+    'cover_labels' => [
+        'domicilio' => 'Domicilio',
+        'ocurre' => 'Ocurre',
+        'domicilio_aliado' => 'Domicilio Aliado (O)',
+    ],
     'status'    => ['en espera','en ruta','arribo','entregado', 'investigacion realizada'],
     'incidents' => [
         'avisado',

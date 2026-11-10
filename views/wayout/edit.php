@@ -1,20 +1,21 @@
 <?php $template->fill('content') ?>
 <?php $template->insert('partials/validation') ?>
 <?php $template->insert('partials/alert') ?>
+<?php $is_ally_coverage = $wayout->cobertura === 'domicilio_aliado' ?>
 <div class="row">
     <div class="col-sm">
-        <form action="<?= url('salidas/actualizar/'.$wayout->id) ?>" method="post" class='card'>
+        <form action="<?= url('salidas/actualizar/'.$wayout->id) ?>" method="post" class='card' id="wayout-form">
             <div class="card-header">
                 <p class="m-0 lead">Editar guia de salida</p>
             </div>
             <div class="card-body">
                 <div class="form-group">
                     <label for="">Transportadora</label>
-                    <select name="transportadora" id="" class="form-control">
+                    <select name="transportadora" id="wayout_transportadora" class="form-control">
                         <option label="Ninguna" selected></option>
                         <?php foreach($transports as $transport): ?>
                         <?php $selected = $transport->id === $wayout->transportadora_id ? 'selected' : '' ?>
-                        <option value="<?= $transport->id ?>" <?= $selected ?>><?= $transport->nombre ?></option>
+                        <option value="<?= $transport->id ?>" data-allies="<?= htmlspecialchars($transport->aliado_ids) ?>" <?= $selected ?>><?= htmlspecialchars($transport->nombre) ?></option>
                         <?php endforeach ?>
                     </select>
                 </div>
@@ -34,11 +35,17 @@
                     <label class="form-check-label" for="coverage_domicilio">Domicilio</label>
                     </div>
                     <div class="form-check form-check-inline">
-                    <?php $checked_ocurre = empty($checked_domicilio) ? 'checked' : '' ?>
+                    <?php $checked_ocurre = $wayout->cobertura === 'ocurre' ? 'checked' : '' ?>
                     <input class="form-check-input" type="radio" name="cobertura" id="coverage_ocurre" value="ocurre" <?= $checked_ocurre ?>>
                     <label class="form-check-label" for="coverage_ocurre">Ocurre</label>
                     </div>
+                    <div class="form-check form-check-inline">
+                    <?php $checked_ally = $is_ally_coverage ? 'checked' : '' ?>
+                    <input class="form-check-input" type="radio" name="cobertura" id="coverage_aliado" value="domicilio_aliado" <?= $checked_ally ?>>
+                    <label class="form-check-label" for="coverage_aliado">Domicilio Aliado (O)</label>
+                    </div>
                 </div>
+                <?php $template->insert('wayout/ally_fields', ['allies' => $allies, 'is_ally_coverage' => $is_ally_coverage, 'selected_ally_id' => $wayout->aliado_domicilio_id]) ?>
                 <fieldset class="" id="address_ocurre" style="<?= empty($checked_ocurre) ? 'display:none' : '' ?>" <?= empty($checked_ocurre) ? 'disabled' : '' ?>>
                     <div class="form-row">
                         <div class="col-sm col-sm-8">

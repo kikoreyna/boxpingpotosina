@@ -36,6 +36,9 @@
         <a href="<?= url('transportadoras') ?>" class="nav-link">Transportadoras</a>
       </li>
       <li class="nav-item">
+        <a href="<?= url('aliados-domicilio') ?>" class="nav-link">Aliados de domicilio</a>
+      </li>
+      <li class="nav-item">
         <a href="<?= url('reempaque') ?>" class="nav-link">Reempaque</a>
       </li>
       <li class="nav-item">

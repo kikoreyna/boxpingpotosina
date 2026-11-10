@@ -64,6 +64,14 @@ return [
     'salidas/actualizar/' => 'WayoutController:update',
     'salidas/imprimir/' => 'WayoutController:toPrint',
 
+    // Aliados de domicilio
+    'aliados-domicilio' => 'HomeAllyController:index',
+    'aliados-domicilio/nuevo' => 'HomeAllyController:create',
+    'aliados-domicilio/guardar' => 'HomeAllyController:store',
+    'aliados-domicilio/editar/' => 'HomeAllyController:edit',
+    'aliados-domicilio/actualizar/' => 'HomeAllyController:update',
+    'aliados-domicilio/eliminar/' => 'HomeAllyController:delete',
+
     // Clientes
     'clientes' => 'ClientController:index',
     'clientes/nuevo' => 'ClientController:create',

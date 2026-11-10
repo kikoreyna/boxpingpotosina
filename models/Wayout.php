@@ -48,12 +48,17 @@ class Wayout extends Model
         return "SELECT s.*,
                 u.nombre AS 'usuario_nombre', u.email AS 'usuario_email',
                 t.nombre AS 'transportadora_nombre', t.web AS 'transportadora_web', 
+                ha.nombre AS 'aliado_domicilio_nombre', ha.direccion AS 'aliado_domicilio_direccion',
+                ha.postal AS 'aliado_domicilio_postal', ha.ciudad AS 'aliado_domicilio_ciudad',
+                ha.estado AS 'aliado_domicilio_estado', ha.pais AS 'aliado_domicilio_pais',
+                ha.telefono AS 'aliado_domicilio_telefono',
                 e.numero AS 'entrada_numero', e.alias_cliente_numero AS 'entrada_alias_cliente_numero',
                 c.id AS 'cliente_id', c.nombre AS 'cliente_nombre', c.alias AS 'cliente_alias',
                 cs.id AS 'consolidado_id', cs.numero AS 'consolidado_numero', cs.alias_cliente_numero AS 'consolidado_alias_cliente_numero',
                 a.nombre AS 'destinatario_nombre', a.telefono AS 'destinatario_telefono', a.direccion AS 'destinatario_direccion', a.postal AS 'destinatario_postal', a.referencias AS 'destinatario_referencias', a.ciudad AS 'destinatario_ciudad', a.estado AS 'destinatario_estado', a.pais AS 'destinatario_pais' 
                 FROM {$this->table} AS s
                 LEFT JOIN transportadoras AS t ON s.transportadora_id = t.id
+                LEFT JOIN aliados_domicilio AS ha ON s.aliado_domicilio_id = ha.id
                 INNER JOIN entradas AS e ON s.entrada_id = e.id
                 INNER JOIN usuarios AS u ON s.actualizado_by = u.id
                 LEFT JOIN clientes AS c ON e.cliente_id = c.id 

@@ -7,6 +7,7 @@ use Models\Wayout;
 use Models\Entry;
 use Models\Measure;
 use Models\Transport;
+use Models\HomeAlly;
 use Models\Client;
 use Models\DropOffStage;
 
@@ -142,23 +143,31 @@ class WayoutController extends Controller
             return redirect('entradas/mostrar/'.$entry->id);
         }
 
-        $model_transport = new Transport;
-        $transports = $model_transport->all();
+        $options = $this->getWayoutOptions();
+        $transports = $options['transports'];
+        $allies = $options['allies'];
 
         $model_measure = new Measure;
         $entry->medidas = $model_measure->withRelations($entry->id, 'entrada_id');
-        return view('wayout/create', compact('entry','transports'));
+        return view('wayout/create', compact('entry','transports','allies'));
     }
 
     public function store()
-    {        
-        $this->validate($this->request->all(), [
-            'cobertura' => 'required',
-            'entrada' => 'required'
-        ]);
-        $entry_id = $this->request->get('entrada');
+    {
+        $post = $this->request->all();
+        if( empty($post['entrada']) || !is_scalar($post['entrada']) || !ctype_digit((string) $post['entrada']) || !(new Entry)->find($post['entrada']) )
+        {
+            $this->message(['danger', 'Selecciona una entrada válida']);
+            return back();
+        }
+        if( $error = $this->validateWayoutSelection($post) )
+        {
+            $this->message(['danger', $error]);
+            return back();
+        }
+        $entry_id = $post['entrada'];
 
-        $data = $this->prepareData( $this->request->all(), $entry_id );
+        $data = $this->prepareData($post, $entry_id);
         $model = new Wayout;
         if( $id = $model->store($data) )
         {
@@ -177,8 +186,9 @@ class WayoutController extends Controller
         if( ! $wayout = $model->withRelations($id)[0] )
             return back();
 
-        $model_transport = new Transport;
-        $transports = $model_transport->all();
+        $options = $this->getWayoutOptions($wayout->aliado_domicilio_id);
+        $transports = $options['transports'];
+        $allies = $options['allies'];
 
         $model_entry = new Entry;
         $entry = $model_entry->withRelations($wayout->entrada_id)[0];
@@ -188,7 +198,7 @@ class WayoutController extends Controller
 
         $array_status = config('wayouts','status');
         $array_incidents = config('wayouts','incidents');
-        return view('wayout/edit', compact('wayout','transports','array_status','array_incidents','entry'));
+        return view('wayout/edit', compact('wayout','transports','allies','array_status','array_incidents','entry'));
     }
 
     public function update($id = null)
@@ -199,11 +209,14 @@ class WayoutController extends Controller
 
         // crumble( $this->request->all() );
 
-        $this->validate($this->request->all(), [
-            'cobertura' => 'required',
-        ]);
+        $post = $this->request->all();
+        if( $error = $this->validateWayoutSelection($post, $wayout) )
+        {
+            $this->message(['danger', $error]);
+            return back();
+        }
 
-        $data = $this->prepareData($this->request->all(), $wayout->entrada_id);
+        $data = $this->prepareData($post, $wayout->entrada_id);
         $msg = $model->update($data, $wayout->id)
             ? ['success', 'Guia de salida actualizada']
             : ['danger', 'Error al actualizar guia de salida'];
@@ -243,8 +256,67 @@ class WayoutController extends Controller
             'pais'              => isset($post['pais']) ? $post['pais'] : null,
             'notas'             => isset($post['notas']) ? $post['notas'] : null,
             'transportadora_id' => !empty($post['transportadora']) ? $post['transportadora'] : null,
+            'aliado_domicilio_id' => $post['cobertura'] === 'domicilio_aliado' ? (int) $post['aliado_domicilio'] : null,
             'actualizado_by'    => session_get('user','id'),
             'entrada_id'        => $entry_id,
         ];
+    }
+
+    private function getWayoutOptions($includeInactiveAllyId = null)
+    {
+        $transports = (new Transport)->all();
+        $allies = (new HomeAlly)->allWithTransports(true, $includeInactiveAllyId);
+        $allyIdsByTransport = [];
+
+        $allies = array_values(array_filter($allies, function($ally) {
+            return !empty($ally->transportadora_ids);
+        }));
+
+        foreach( $allies as $ally )
+        {
+            $ids = $ally->transportadora_ids ? explode(',', $ally->transportadora_ids) : [];
+            foreach( $ids as $transportId )
+                $allyIdsByTransport[$transportId][] = $ally->id;
+        }
+
+        foreach( $transports as $transport )
+            $transport->aliado_ids = implode(',', $allyIdsByTransport[$transport->id] ?? []);
+
+        return compact('transports', 'allies');
+    }
+
+    private function validateWayoutSelection(array $post, $existingWayout = null)
+    {
+        $covers = config('wayouts', 'covers');
+        if( !isset($post['cobertura']) || !in_array($post['cobertura'], $covers, true) )
+            return 'Selecciona una cobertura válida';
+
+        $transportId = isset($post['transportadora']) && is_scalar($post['transportadora']) && ctype_digit((string) $post['transportadora'])
+            ? (int) $post['transportadora']
+            : null;
+        if( !empty($post['transportadora']) && is_null($transportId) )
+            return 'Selecciona una transportadora válida';
+
+        if( $post['cobertura'] !== 'domicilio_aliado' )
+        {
+            if( $transportId && !(new Transport)->find($transportId) )
+                return 'Selecciona una transportadora válida';
+            return null;
+        }
+
+        if( empty($post['aliado_domicilio']) || !is_scalar($post['aliado_domicilio']) || !ctype_digit((string) $post['aliado_domicilio']) )
+            return 'Selecciona un aliado de domicilio';
+
+        $allyId = (int) $post['aliado_domicilio'];
+        $allyModel = new HomeAlly;
+        $ally = $allyModel->find($allyId);
+        $existingAllyId = $existingWayout ? (int) $existingWayout->aliado_domicilio_id : null;
+        if( !$ally || (!$ally->activo && $existingAllyId !== $allyId) )
+            return 'El aliado de domicilio no está activo';
+
+        if( !$transportId || !in_array($transportId, $allyModel->withTransports($allyId), true) )
+            return 'Selecciona una transportadora asignada a este aliado';
+
+        return null;
     }
 }

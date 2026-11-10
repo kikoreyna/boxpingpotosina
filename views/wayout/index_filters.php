@@ -30,7 +30,7 @@
                     <option value="cualquier" selected>Cualquier cobertura</option>
                     <?php foreach($inputs['coberturas'] as $cover): ?>
                     <?php $selected = $cover == $filters['cover'] ? 'selected' : '' ?>
-                    <option value="<?= $cover ?>" <?= $selected ?>><?= ucfirst($cover) ?></option>
+                    <option value="<?= $cover ?>" <?= $selected ?>><?= htmlspecialchars(config('wayouts', 'cover_labels')[$cover] ?? ucfirst($cover)) ?></option>
                     <?php endforeach ?>
                 </select>
             </div>

@@ -230,6 +230,7 @@ class Entry extends Model
                 a.id AS 'destinatario_id', a.nombre AS 'destinatario_nombre', a.telefono AS 'destinatario_telefono', a.direccion AS 'destinatario_direccion', a.postal AS 'destinatario_postal', a.ciudad AS 'destinatario_ciudad', a.estado AS 'destinatario_estado', a.pais AS 'destinatario_pais', a.actualizado_by AS 'destinatario_actualizado_por', a.referencias AS 'destinatario_referencias', a.verificacion_at AS 'destinatario_verificacion_at',
                 ua.nombre AS 'destinatario_actualizado_nombre',
                 wo.id AS 'salida_id', wo.rastreo AS 'salida_rastreo', wo.confirmacion AS 'salida_confirmacion', wo.status AS 'salida_status', wo.incidente AS 'salida_incidente', wo.cobertura AS 'salida_cobertura', wo.direccion AS 'salida_direccion', wo.postal AS 'salida_postal', wo.ciudad AS 'salida_ciudad', wo.estado AS 'salida_estado', wo.pais AS 'salida_pais', wo.notas AS 'salida_notas',
+                ha.nombre AS 'salida_aliado_nombre', ha.direccion AS 'salida_aliado_direccion', ha.postal AS 'salida_aliado_postal', ha.ciudad AS 'salida_aliado_ciudad', ha.estado AS 'salida_aliado_estado', ha.pais AS 'salida_aliado_pais', ha.telefono AS 'salida_aliado_telefono',
                 t.nombre AS 'transportadora_nombre', t.web AS 'transportadora_web' 
                 FROM {$this->table} AS e
                 LEFT JOIN {$this->clients_table} AS c ON e.cliente_id = c.id 
@@ -247,7 +248,8 @@ class Entry extends Model
                 LEFT JOIN {$this->users_table} AS ur ON r.actualizado_by = ur.id 
                 LEFT JOIN {$this->users_table} AS ua ON a.actualizado_by = ua.id 
                 LEFT JOIN {$this->wayouts_table} AS wo ON e.id = wo.entrada_id 
-                LEFT JOIN {$this->transports_table} AS t ON wo.transportadora_id = t.id " 
+                LEFT JOIN {$this->transports_table} AS t ON wo.transportadora_id = t.id
+                LEFT JOIN aliados_domicilio AS ha ON wo.aliado_domicilio_id = ha.id "
                 . $concat;
     }
 

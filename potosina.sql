@@ -231,7 +231,8 @@ CREATE TABLE `salidas` (
   `confirmacion` varchar(64) COLLATE utf8mb4_bin DEFAULT NULL,
   `status` enum('en espera','en ruta','arribo','entregado','investigacion realizada') COLLATE utf8mb4_bin DEFAULT NULL,
   `incidente` varchar(40) COLLATE utf8mb4_bin DEFAULT NULL,
-  `cobertura` enum('domicilio','ocurre') COLLATE utf8mb4_bin NOT NULL,
+  `cobertura` enum('domicilio','ocurre','domicilio_aliado') COLLATE utf8mb4_bin NOT NULL,
+  `aliado_domicilio_id` int UNSIGNED DEFAULT NULL,
   `direccion` varchar(150) COLLATE utf8mb4_bin DEFAULT NULL,
   `postal` varchar(8) COLLATE utf8mb4_bin DEFAULT NULL,
   `ciudad` varchar(64) COLLATE utf8mb4_bin DEFAULT NULL,
@@ -260,6 +261,39 @@ CREATE TABLE `transportadoras` (
   `created_at` datetime NOT NULL,
   `updated_at` datetime NOT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `aliados_domicilio`
+--
+
+CREATE TABLE `aliados_domicilio` (
+  `id` int UNSIGNED NOT NULL,
+  `nombre` varchar(100) COLLATE utf8mb4_bin NOT NULL,
+  `direccion` varchar(180) COLLATE utf8mb4_bin NOT NULL,
+  `postal` varchar(12) COLLATE utf8mb4_bin NOT NULL,
+  `ciudad` varchar(80) COLLATE utf8mb4_bin NOT NULL,
+  `estado` varchar(80) COLLATE utf8mb4_bin NOT NULL,
+  `pais` varchar(40) COLLATE utf8mb4_bin NOT NULL,
+  `telefono` varchar(40) COLLATE utf8mb4_bin DEFAULT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `aliados_domicilio_transportadoras`
+--
+
+CREATE TABLE `aliados_domicilio_transportadoras` (
+  `aliado_domicilio_id` int UNSIGNED NOT NULL,
+  `transportadora_id` int UNSIGNED NOT NULL,
+  PRIMARY KEY (`aliado_domicilio_id`,`transportadora_id`),
+  KEY `transportadora_aliado` (`transportadora_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- --------------------------------------------------------
 
@@ -371,13 +405,24 @@ ALTER TABLE `reempacadores`
 --
 ALTER TABLE `salidas`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `entrada_salida` (`entrada_id`);
+  ADD KEY `entrada_salida` (`entrada_id`),
+  ADD KEY `salida_aliado_domicilio` (`aliado_domicilio_id`);
 
 --
 -- Indexes for table `transportadoras`
 --
 ALTER TABLE `transportadoras`
   ADD PRIMARY KEY (`id`);
+
+--
+-- Indexes for table `aliados_domicilio`
+--
+ALTER TABLE `aliados_domicilio`
+  ADD PRIMARY KEY (`id`);
+
+ALTER TABLE `salidas`
+  ADD CONSTRAINT `salidas_aliado_domicilio_fk`
+  FOREIGN KEY (`aliado_domicilio_id`) REFERENCES `aliados_domicilio` (`id`);
 
 --
 -- Indexes for table `usuarios`
@@ -461,6 +506,12 @@ ALTER TABLE `reempacadores`
 -- AUTO_INCREMENT for table `salidas`
 --
 ALTER TABLE `salidas`
+  MODIFY `id` int UNSIGNED NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `aliados_domicilio`
+--
+ALTER TABLE `aliados_domicilio`
   MODIFY `id` int UNSIGNED NOT NULL AUTO_INCREMENT;
 
 --

@@ -355,7 +355,7 @@
                             </tr>
                             <tr>
                                 <td class="bg-light text-secondary">Cobertura</td>
-                                <td class="text-capitalize"><?= $wayout->cobertura ?></td>
+                                <td><?= htmlspecialchars(config('wayouts', 'cover_labels')[$wayout->cobertura] ?? ucfirst($wayout->cobertura)) ?></td>
                             </tr>
                             <?php if($wayout->cobertura === 'ocurre'): ?>
                             <tr>
@@ -363,6 +363,14 @@
                                 <td>
                                     <span class="d-block"><?= $wayout->direccion ?>, <?= $wayout->postal ?></span>
                                     <span class="d-block"><?= $wayout->ciudad ?>, <?= $wayout->estado ?>, <?= $wayout->pais ?></span>
+                                </td>
+                            </tr>
+                            <?php elseif($wayout->cobertura === 'domicilio_aliado'): ?>
+                            <tr>
+                                <td class="bg-light text-secondary">Domicilio aliado</td>
+                                <td>
+                                    <span class="d-block"><?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?></span>
+                                    <span class="d-block"><?= htmlspecialchars((string) $wayout->aliado_domicilio_ciudad) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_estado) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_pais) ?></span>
                                 </td>
                             </tr>
                             <?php endif ?>

@@ -1,13 +1,75 @@
 $(function () {
     $('[data-toggle="tooltip"]').tooltip();
     
-    $('#coverage_ocurre').on('click', function () {
-        $('#address_ocurre').prop('disabled', false).fadeIn('fast');
-    });
-    
-    $('#coverage_domicilio').on('click', function () {
-        $('#address_ocurre').prop('disabled', true).fadeOut('fast');
-    });
+    function updateWayoutCoverage() {
+        const coverage = $('input[name="cobertura"]:checked').val()
+        const isOcurre = coverage === 'ocurre'
+        const isAlly = coverage === 'domicilio_aliado'
+        const $occureFields = $('#address_ocurre')
+        const $allyFields = $('#address_ally')
+        const $allySelect = $('#ally_id')
+        const $transport = $('#wayout_transportadora')
+        const allyId = $allySelect.val()
+
+        $occureFields.prop('disabled', !isOcurre).toggle(isOcurre)
+        $allyFields.prop('disabled', !isAlly).toggle(isAlly)
+        $allySelect.prop('required', isAlly)
+        if ($allySelect[0]) {
+            $allySelect[0].setCustomValidity(isAlly && !allyId ? 'Selecciona un aliado de los resultados.' : '')
+        }
+        $transport.prop('required', isAlly)
+
+        $transport.find('option').each(function () {
+            const allowedAllies = (this.dataset.allies || '').split(',')
+            const allowed = !isAlly || !this.value || !allyId || allowedAllies.includes(allyId)
+            this.disabled = !allowed
+            if (!allowed && this.selected) {
+                $transport.val('')
+            }
+        })
+    }
+
+    function updateAllyAddress() {
+        const selected = $('#ally_id option:selected')[0]
+        const details = selected && selected.value ? selected.dataset : {}
+        $('#ally_address').val(details.address || '')
+        $('#ally_city').val(details.city || '')
+        $('#ally_state').val(details.state || '')
+        $('#ally_country').val(details.country || '')
+    }
+
+    function normalizeAllySearch(value) {
+        return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+    }
+
+    $('#ally_search').on('input', function () {
+        const search = normalizeAllySearch(this.value)
+        const $allySelect = $('#ally_id')
+        let matches = 0
+
+        $allySelect.val('')
+        $allySelect.find('option').each(function () {
+            if (!this.value) return
+
+            const name = normalizeAllySearch(this.dataset.name || '')
+            const city = normalizeAllySearch(this.dataset.city || '')
+            const matchesSearch = name.includes(search) || city.includes(search)
+            this.hidden = !matchesSearch
+            this.disabled = !matchesSearch
+            if (matchesSearch) matches++
+        })
+
+        if ($allySelect.find('option[value!=""]').length) {
+            $('#ally_no_results').prop('hidden', matches > 0)
+        }
+        updateAllyAddress()
+        updateWayoutCoverage()
+    })
+
+    $('#ally_id').on('change', updateAllyAddress)
+    $('input[name="cobertura"], #ally_id').on('change', updateWayoutCoverage)
+    updateAllyAddress()
+    updateWayoutCoverage()
 
     $('#frm-new-observation').on('submit', function (event) {
         event.preventDefault()

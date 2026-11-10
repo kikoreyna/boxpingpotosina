@@ -22,6 +22,14 @@
                 <td>Tel. <?= $wayout->destinatario_telefono ?></td>
             </tr>
 
+        <?php elseif( $wayout->cobertura == 'domicilio_aliado' ): ?>
+            <tr>
+                <td><?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?></td>
+            </tr>
+            <tr>
+                <td><?= htmlspecialchars((string) $wayout->aliado_domicilio_ciudad) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_estado) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_pais) ?></td>
+            </tr>
+
         <?php else: ?>
             <tr>
                 <td><?= $wayout->direccion ?>, <?= $wayout->postal ?></td>
@@ -32,7 +40,7 @@
         <?php endif ?>
 
             <tr>
-                <td class="font-bold"><?= ucfirst($wayout->cobertura) ?> / <?= $measure->peso ?> Lb / <?= $measure->peso_kg ?> Kg</td>
+                <td class="font-bold"><?= htmlspecialchars(config('wayouts', 'cover_labels')[$wayout->cobertura] ?? ucfirst($wayout->cobertura)) ?> / <?= $measure->peso ?> Lb / <?= $measure->peso_kg ?> Kg</td>
             </tr>
         </tbody>
     </table>

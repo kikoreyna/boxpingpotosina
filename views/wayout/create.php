@@ -1,18 +1,19 @@
 <?php $template->fill('content') ?>
 <?php $template->insert('partials/validation') ?>
+<?php $template->insert('partials/alert') ?>
 <div class="row">
     <div class="col-sm">
-        <form action="<?= url('salidas/guardar') ?>" method="post" class="card">
+        <form action="<?= url('salidas/guardar') ?>" method="post" class="card" id="wayout-form">
             <div class="card-header">
                 <span class="lead">Crear salida</span>
             </div>
             <div class="card-body">     
                 <div class="form-group">
                     <label for="">Transportadoras</label>
-                    <select name="transportadora" id="" class="form-control">
+                    <select name="transportadora" id="wayout_transportadora" class="form-control">
                         <option disabled selected></option>
                         <?php foreach($transports as $transport): ?>
-                        <option value="<?= $transport->id ?>"><?= $transport->nombre ?></option>
+                        <option value="<?= $transport->id ?>" data-allies="<?= htmlspecialchars($transport->aliado_ids) ?>"><?= htmlspecialchars($transport->nombre) ?></option>
                         <?php endforeach ?>
                     </select>
                 </div>
@@ -34,7 +35,12 @@
                     <input class="form-check-input" type="radio" name="cobertura" id="coverage_ocurre" value="ocurre">
                     <label class="form-check-label" for="coverage_ocurre">Ocurre</label>
                     </div>
+                    <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" name="cobertura" id="coverage_aliado" value="domicilio_aliado">
+                    <label class="form-check-label" for="coverage_aliado">Domicilio Aliado (O)</label>
+                    </div>
                 </div>
+                <?php $template->insert('wayout/ally_fields', ['allies' => $allies, 'is_ally_coverage' => false, 'selected_ally_id' => null]) ?>
                 <fieldset class="" id="address_ocurre" style="display:none" disabled>
                     <div class="form-row">
                         <div class="col-sm col-sm-8">

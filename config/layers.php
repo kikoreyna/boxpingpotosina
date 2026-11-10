@@ -11,6 +11,7 @@ return [
     'CrossingController'     => 'CrossingLayer',
     'DashboardController'    => 'DashboardLayer',
     'EntryController'        => 'EntryLayer',
+    'HomeAllyController'      => 'HomeAllyLayer',
     'LogController'          => 'LogLayer',
     'TransportController'    => 'TransportLayer',
     'RepackageController'    => 'RepackageLayer',

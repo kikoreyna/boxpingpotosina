@@ -39,7 +39,8 @@
                                     <span class=""><?= $wayout->confirmacion ?></span>  
                                 </td>
                                 <td>
-                                    <span class="text-uppercase"><?= $wayout->cobertura ?></span>                          
+                                    <?php $coverage_labels = config('wayouts', 'cover_labels') ?>
+                                    <span class="text-uppercase"><?= htmlspecialchars($coverage_labels[$wayout->cobertura] ?? $wayout->cobertura) ?></span>
                                     <a href="<?= $wayout->transportadora_web ?>" target="_blank" class="d-block small"><?= $wayout->transportadora_nombre ?></a>
                                 </td>
                                 <td>
@@ -49,6 +50,13 @@
                                         <span class="d-block small"><?= $wayout->ciudad ?>, <?= $wayout->estado ?>, <?= $wayout->pais ?></span>
                                     </p>
                                     <small class="text-info">Direccion de Ocurre</small>
+
+                                    <?php elseif( $wayout->cobertura === 'domicilio_aliado' ): ?>
+                                    <p class="m-0">
+                                        <?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?>
+                                        <span class="d-block small"><?= htmlspecialchars((string) $wayout->aliado_domicilio_ciudad) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_estado) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_pais) ?></span>
+                                    </p>
+                                    <small class="text-info">Domicilio Aliado (O)</small>
 
                                     <?php else: ?>
                                     <p class="m-0">
