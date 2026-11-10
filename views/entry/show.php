@@ -557,7 +557,7 @@
                 <?php if( $coverageError ): ?>
                 <p class="text-danger mb-0"><?= htmlspecialchars($coverageError) ?></p>
                 <?php elseif( !$coverageLoads ): ?>
-                <p class="text-muted mb-0">No hay información de cobertura cargada. <a href="<?= url('coberturas-transportadoras') ?>">Cargar archivo</a></p>
+                <p class="text-muted mb-0">No hay información de cobertura cargada. <?php if( is_super_admin() ): ?><a href="<?= url('coberturas-transportadoras') ?>">Cargar archivo</a><?php endif ?></p>
                 <?php else: ?>
                 <?php foreach($coverageLoads as $load): ?>
                 <?php $matches = array_filter($coverageResults, function($result) use ($load) { return (int) $result->transportadora_id === (int) $load->transportadora_id; }) ?>

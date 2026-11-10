@@ -6,7 +6,7 @@ class TransportCoverageLayer extends Layer
 {
     static public function run($action)
     {
-        if( !self::only(['administrador', 'documentador']) )
+        if( !self::only(['superadministrador']) )
         {
             redirect('signout');
             exit;
