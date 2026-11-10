@@ -273,6 +273,8 @@ CREATE TABLE `transportadora_coberturas` (
   `ciudad` varchar(255) COLLATE utf8mb4_bin NOT NULL,
   `colonia` varchar(255) COLLATE utf8mb4_bin NOT NULL,
   `cobertura` varchar(255) COLLATE utf8mb4_bin NOT NULL,
+  `dias` varchar(255) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `actualizado_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `cobertura_postal` (`postal`, `transportadora_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
@@ -283,6 +285,19 @@ CREATE TABLE `transportadora_coberturas_cargas` (
   `registros` int UNSIGNED NOT NULL,
   `cargado_por` int UNSIGNED NOT NULL,
   `cargado_at` datetime NOT NULL,
+  `tipo_carga` enum('completo','parcial') NOT NULL DEFAULT 'completo',
+  PRIMARY KEY (`transportadora_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE `transportadora_coberturas_config` (
+  `transportadora_id` int UNSIGNED NOT NULL,
+  `configuracion` text COLLATE utf8mb4_bin NOT NULL,
+  PRIMARY KEY (`transportadora_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+CREATE TABLE `transportadora_coberturas_vista` (
+  `transportadora_id` int UNSIGNED NOT NULL,
+  `columnas` text COLLATE utf8mb4_bin NOT NULL,
   PRIMARY KEY (`transportadora_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 

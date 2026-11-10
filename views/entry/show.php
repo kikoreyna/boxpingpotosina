@@ -561,21 +561,21 @@
                 <?php else: ?>
                 <?php foreach($coverageLoads as $load): ?>
                 <?php $matches = array_filter($coverageResults, function($result) use ($load) { return (int) $result->transportadora_id === (int) $load->transportadora_id; }) ?>
-                <h6><?= htmlspecialchars($load->transportadora_nombre) ?> <small class="text-muted">Información cargada: <?= htmlspecialchars($load->cargado_at) ?></small></h6>
+                <?php $displayColumns = $coverageDisplayConfigurations[$load->transportadora_id] ?? \Models\TransportCoverage::DEFAULT_DISPLAY_COLUMNS ?>
+                <h6><?= htmlspecialchars($load->transportadora_nombre) ?> <small class="text-muted">Última carga <?= $load->tipo_carga === 'parcial' ? 'parcial' : 'completa' ?>: <?= htmlspecialchars($load->cargado_at) ?></small></h6>
                 <?php if( !$matches ): ?>
                 <p class="text-muted">Sin información para este código postal en el archivo cargado.</p>
                 <?php else: ?>
                 <div class="table-responsive mb-3">
                     <table class="table table-sm table-bordered small mb-0">
-                        <thead><tr><th>COBERTURA</th><th>COLONIA</th><th>CIUDAD</th><th>MUNICIPIO</th><th>ESTADO</th></tr></thead>
+                        <thead><tr><?php foreach($displayColumns as $column): ?><th><?= htmlspecialchars(\Models\TransportCoverage::DISPLAY_COLUMNS[$column]) ?></th><?php endforeach ?></tr></thead>
                         <tbody>
                         <?php foreach($matches as $result): ?>
                         <tr>
-                            <td><?= htmlspecialchars($result->cobertura) ?></td>
-                            <td><?= htmlspecialchars($result->colonia) ?></td>
-                            <td><?= htmlspecialchars($result->ciudad) ?></td>
-                            <td><?= htmlspecialchars($result->municipio) ?></td>
-                            <td><?= htmlspecialchars($result->estado) ?></td>
+                            <?php foreach($displayColumns as $column): ?>
+                            <?php $value = $result->$column; if( $column === 'cobertura' && $value === '' ) $value = 'No especificada'; elseif( $column === 'dias' && $value === '' ) $value = 'No especificados'; elseif( $column === 'actualizado_at' && $value === null ) $value = 'No disponible'; ?>
+                            <td><?= htmlspecialchars((string) $value) ?></td>
+                            <?php endforeach ?>
                         </tr>
                         <?php endforeach ?>
                         </tbody>

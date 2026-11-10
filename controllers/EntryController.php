@@ -438,6 +438,7 @@ class EntryController extends \System\Core\Controller
         $coverageError = '';
         $coverageLoads = [];
         $coverageResults = [];
+        $coverageDisplayConfigurations = [];
         if( !preg_match('/^[0-9]{5}$/', $coveragePostal) )
             $coverageError = 'El código postal del destinatario debe contener 5 dígitos.';
         else
@@ -445,6 +446,7 @@ class EntryController extends \System\Core\Controller
             $coverageModel = new TransportCoverage;
             $coverageLoads = $coverageModel->loads();
             $coverageResults = $coverageModel->findByPostal($coveragePostal);
+            $coverageDisplayConfigurations = $coverageModel->displayConfigurations();
         }
 
         $consolidated_options = [];
@@ -459,6 +461,7 @@ class EntryController extends \System\Core\Controller
         return view('entry/show', compact(
             'consolidated_options',
             'coverageLoads',
+            'coverageDisplayConfigurations',
             'coveragePostal',
             'coverageError',
             'coverageResults',

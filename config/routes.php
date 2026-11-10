@@ -97,6 +97,7 @@ return [
     // Cobertura por código postal
     'coberturas-transportadoras' => 'TransportCoverageController:index',
     'coberturas-transportadoras/guardar' => 'TransportCoverageController:store',
+    'coberturas-transportadoras/guardar-vista' => 'TransportCoverageController:saveDisplay',
     
     // Reempaque
     'reempaque' => 'RepackageController:index',
