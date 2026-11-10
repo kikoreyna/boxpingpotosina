@@ -39,6 +39,9 @@
       <li class="nav-item">
         <a href="<?= url('coberturas-transportadoras') ?>" class="nav-link">Coberturas</a>
       </li>
+      <li class="nav-item">
+        <a href="<?= url('reportes-cobertura') ?>" class="nav-link">Reportes</a>
+      </li>
       <?php endif ?>
       <li class="nav-item">
         <a href="<?= url('aliados-domicilio') ?>" class="nav-link">Aliados de domicilio</a>

@@ -1,0 +1,164 @@
+<?php namespace Controllers;
+
+use Models\CoverageReport;
+use System\Core\Controller;
+
+class CoverageReportController extends Controller
+{
+    public function index()
+    {
+        $model = new CoverageReport;
+        $params = $this->request->all('get');
+        $report = $params['reporte'] ?? '';
+        $clientId = $params['cliente'] ?? '';
+        $consolidatedId = $params['consolidado'] ?? '';
+        $format = $params['formato'] ?? '';
+        $from = $params['desde'] ?? '';
+        $to = $params['hasta'] ?? '';
+        $error = '';
+        $headers = [];
+        $rows = [];
+        $notes = [];
+        $generated = false;
+
+        if( $report !== '' )
+        {
+            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus'], true)
+                || !is_string($clientId) || !is_string($consolidatedId) || !is_string($format) || !is_string($from) || !is_string($to)
+                || !in_array($format, ['', 'csv'], true) )
+                $error = 'Los parámetros del reporte no son válidos.';
+            elseif( ($clientId === '') === ($consolidatedId === '') || ($report === 'salidas' && $clientId !== '') )
+                $error = $report === 'salidas' ? 'Selecciona un consolidado.' : 'Selecciona un cliente o un consolidado, no ambos.';
+            elseif( $clientId !== '' && ($dateError = CoverageReport::dateRangeError($from, $to)) )
+                $error = $dateError;
+            else
+            {
+                $type = $clientId !== '' ? 'cliente' : 'consolidado';
+                $id = $clientId !== '' ? $clientId : $consolidatedId;
+                $filterName = ctype_digit($id) && (int) $id > 0 ? $model->filterName($type, (int) $id) : false;
+                if( $filterName === false )
+                    $error = 'La selección de cliente o consolidado no es válida.';
+                else
+                {
+                    if( $report === 'zona_plus' && !$model->paquetexpressLoads() )
+                        $error = 'No hay cobertura de Paquetexpress cargada. Carga el archivo antes de consultar Zona Plus.';
+                    else
+                    {
+                        $entries = $model->entries($type, (int) $id, $report === 'zona_plus', $from, $to);
+                        if( $report === 'salidas' )
+                            [$headers, $rows, $notes] = $this->outgoingReport($entries);
+                        else
+                            [$headers, $rows, $notes] = $this->zoneReport($model, $entries);
+                        array_unshift($notes, ($type === 'cliente' ? 'Cliente: ' : 'Consolidado: ').$filterName);
+                        if( $type === 'cliente' )
+                            $notes[] = 'Fecha de creación de entrada: '.$from.' a '.$to.' (ambos días incluidos).';
+                        $generated = true;
+                    }
+                }
+            }
+        }
+
+        if( $generated && $format === 'csv' )
+            return $this->download($report, $headers, $rows, $notes);
+        $clients = $model->clients();
+        $consolidations = $model->consolidations();
+        if( !is_string($from) ) $from = '';
+        if( !is_string($to) ) $to = '';
+        return view('coverage-report/index', compact('clients', 'consolidations', 'report', 'clientId', 'consolidatedId', 'from', 'to', 'error', 'headers', 'rows', 'notes', 'generated'));
+    }
+
+    private function outgoingReport(array $entries)
+    {
+        $headers = ['Entrada', 'Rastreo', 'Cobertura de salida', 'Dirección de ocurre o aliado', 'Transportadora'];
+        $rows = [];
+        $labels = config('wayouts', 'cover_labels');
+        foreach( $entries as $entry )
+        {
+            $address = '';
+            if( $entry->cobertura === 'ocurre' )
+                $address = CoverageReport::address([$entry->direccion, $entry->postal, $entry->ciudad, $entry->estado, $entry->pais]);
+            elseif( $entry->cobertura === 'domicilio_aliado' )
+                $address = CoverageReport::address([$entry->aliado_direccion, $entry->aliado_postal, $entry->aliado_ciudad, $entry->aliado_estado, $entry->aliado_pais]);
+            $rows[] = [
+                (string) $entry->entrada,
+                (string) ($entry->rastreo ?: 'Sin rastreo'),
+                $entry->cobertura ? ($labels[$entry->cobertura] ?? $entry->cobertura) : 'Sin salida',
+                $address,
+                (string) ($entry->transportadora ?: 'Sin transportadora'),
+            ];
+        }
+        return [$headers, $rows, ['Se incluyen las entradas sin salida o sin número de rastreo.']];
+    }
+
+    private function zoneReport(CoverageReport $model, array $entries)
+    {
+        $headers = ['Consolidado', 'Cliente', 'Entrada', 'CP destinatario', 'Zona destinatario', 'Aliado', 'CP aliado', 'Zona aliado'];
+        $postals = [];
+        foreach( $entries as $entry )
+        {
+            if( $entry->cobertura === 'domicilio' )
+                $postal = CoverageReport::postal($entry->destinatario_postal);
+            elseif( $entry->cobertura === 'domicilio_aliado' )
+                $postal = CoverageReport::postal($entry->aliado_postal);
+            else
+                continue;
+            if( $postal !== null )
+                $postals[] = $postal;
+        }
+        $coverage = $model->coverageByPostals($postals);
+        $rows = [];
+        $unknown = 0;
+        foreach( $entries as $entry )
+        {
+            $destination = $entry->cobertura === 'domicilio' ? CoverageReport::zone($entry->destinatario_postal, $coverage) : null;
+            $ally = $entry->cobertura === 'domicilio_aliado' ? CoverageReport::zone($entry->aliado_postal, $coverage) : null;
+            $zone = $destination ?: $ally;
+            if( !$zone )
+                continue;
+            if( $zone['unknown'] )
+                $unknown++;
+            if( !$zone['plus'] )
+                continue;
+            $rows[] = [
+                (string) ($entry->consolidado ?? ''),
+                (string) ($entry->cliente ?? ''),
+                (string) $entry->entrada,
+                (string) (CoverageReport::postal($entry->destinatario_postal) ?? $entry->destinatario_postal ?? ''),
+                $destination ? $destination['text'] : 'No aplica',
+                (string) ($entry->aliado ?? ''),
+                $ally ? (string) (CoverageReport::postal($entry->aliado_postal) ?? $entry->aliado_postal ?? '') : '',
+                $ally ? $ally['text'] : '',
+            ];
+        }
+        $notes = [
+            'Solo salidas de Paquetexpress. Para domicilio se revisa el CP del destinatario; para domicilio aliado, el CP del aliado. Las salidas ocurre no se incluyen.',
+            'Si un CP tiene varias coberturas, verifica la colonia. La información corresponde a las coberturas cargadas actualmente, no necesariamente a las vigentes al crear la guía.',
+            "Salidas de Paquetexpress: ".count($entries).". Salidas a domicilio o aliado con CP inválido, sin información o sin cobertura especificada: {$unknown}. Estas salidas requieren revisión y podrían no aparecer en la lista.",
+        ];
+        foreach( $model->paquetexpressLoads() as $load )
+            $notes[] = 'Última carga de '.$load->nombre.': '.$load->cargado_at.' ('.$load->tipo_carga.').';
+        return [$headers, $rows, $notes];
+    }
+
+    private function download($report, array $headers, array $rows, array $notes)
+    {
+        header('Content-Type: text/csv; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="reporte-'.$report.'.csv"');
+        $stream = fopen('php://output', 'wb');
+        if( !$stream )
+            throw new \RuntimeException('No se pudo generar el archivo CSV.');
+        fwrite($stream, "\xEF\xBB\xBF");
+        fputcsv($stream, $headers, ',', '"', '');
+        foreach( $rows as $row )
+        {
+            $safe = array_map(function($value) {
+                return preg_match('/^(?:[ \x00-\x1f]*[\x00-\x1f]|[ ]*[=+\-@])/', $value) ? "'".$value : $value;
+            }, $row);
+            fputcsv($stream, $safe, ',', '"', '');
+        }
+        fputcsv($stream, [], ',', '"', '');
+        foreach( $notes as $note )
+            fputcsv($stream, [$note], ',', '"', '');
+        fclose($stream);
+    }
+}

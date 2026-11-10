@@ -98,6 +98,7 @@ return [
     'coberturas-transportadoras' => 'TransportCoverageController:index',
     'coberturas-transportadoras/guardar' => 'TransportCoverageController:store',
     'coberturas-transportadoras/guardar-vista' => 'TransportCoverageController:saveDisplay',
+    'reportes-cobertura' => 'CoverageReportController:index',
     
     // Reempaque
     'reempaque' => 'RepackageController:index',
