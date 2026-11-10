@@ -17,6 +17,7 @@ use Models\User;
 use Models\Consolidated;
 use Models\DropOffStage;
 use Models\ActivityLog;
+use Models\TransportCoverage;
 
 use Ddeboer\DataImport\Reader\CsvReader;
 use League\Csv\Reader;
@@ -433,6 +434,19 @@ class EntryController extends \System\Core\Controller
         $open_tasks = (new \Models\Task)->openForEntry($entry->id);
         $documenters = is_admin() ? (new User)->where('tipo', '=', 'documentador') : [];
 
+        $coveragePostal = trim((string) $entry->destinatario_postal);
+        $coverageError = '';
+        $coverageLoads = [];
+        $coverageResults = [];
+        if( !preg_match('/^[0-9]{5}$/', $coveragePostal) )
+            $coverageError = 'El código postal del destinatario debe contener 5 dígitos.';
+        else
+        {
+            $coverageModel = new TransportCoverage;
+            $coverageLoads = $coverageModel->loads();
+            $coverageResults = $coverageModel->findByPostal($coveragePostal);
+        }
+
         $consolidated_options = [];
         if( is_null($entry->consolidado_id) )
         {
@@ -444,6 +458,10 @@ class EntryController extends \System\Core\Controller
 
         return view('entry/show', compact(
             'consolidated_options',
+            'coverageLoads',
+            'coveragePostal',
+            'coverageError',
+            'coverageResults',
             'entry',
             'depot',
             'measures',

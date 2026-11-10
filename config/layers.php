@@ -14,6 +14,7 @@ return [
     'HomeAllyController'      => 'HomeAllyLayer',
     'LogController'          => 'LogLayer',
     'TransportController'    => 'TransportLayer',
+    'TransportCoverageController' => 'TransportCoverageLayer',
     'RepackageController'    => 'RepackageLayer',
     'RepackagedController'   => 'RepackagedLayer',
     'SearchController'       => 'SearchLayer',

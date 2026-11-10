@@ -93,6 +93,10 @@ return [
     'transportadoras/mostrar/' => 'TransportController:show',
     'transportadoras/editar/' => 'TransportController:edit',
     'transportadoras/actualizar/' => 'TransportController:update',
+
+    // Cobertura por código postal
+    'coberturas-transportadoras' => 'TransportCoverageController:index',
+    'coberturas-transportadoras/guardar' => 'TransportCoverageController:store',
     
     // Reempaque
     'reempaque' => 'RepackageController:index',

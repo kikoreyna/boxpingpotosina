@@ -276,9 +276,13 @@
                                 <td class="bg-light text-secondary">Direccion</td>
                                 <td><?= $entry->destinatario_direccion ?></td>
                             </tr>
-                            <tr>
+                            <tr id="consulta-cobertura-cp">
                                 <td class="bg-light text-secondary">Postal</td>
-                                <td><?= $entry->destinatario_postal ?></td>
+                                <td>
+                                    <?= htmlspecialchars((string) $entry->destinatario_postal) ?>
+                                    <button type="button" class="btn btn-outline-info btn-sm ml-2"
+                                            data-toggle="modal" data-target="#coverageModal">Consultar cobertura</button>
+                                </td>
                             </tr>
                             <tr>
                                 <td class="bg-light text-secondary">Referencias</td>
@@ -541,6 +545,52 @@
     </a>
 </p>
 <?php endif ?>
+
+<div class="modal fade" id="coverageModal" tabindex="-1" role="dialog" aria-labelledby="coverageModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="coverageModalLabel">Cobertura del C.P. <?= htmlspecialchars($coveragePostal) ?></h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body">
+                <?php if( $coverageError ): ?>
+                <p class="text-danger mb-0"><?= htmlspecialchars($coverageError) ?></p>
+                <?php elseif( !$coverageLoads ): ?>
+                <p class="text-muted mb-0">No hay información de cobertura cargada. <a href="<?= url('coberturas-transportadoras') ?>">Cargar archivo</a></p>
+                <?php else: ?>
+                <?php foreach($coverageLoads as $load): ?>
+                <?php $matches = array_filter($coverageResults, function($result) use ($load) { return (int) $result->transportadora_id === (int) $load->transportadora_id; }) ?>
+                <h6><?= htmlspecialchars($load->transportadora_nombre) ?> <small class="text-muted">Información cargada: <?= htmlspecialchars($load->cargado_at) ?></small></h6>
+                <?php if( !$matches ): ?>
+                <p class="text-muted">Sin información para este código postal en el archivo cargado.</p>
+                <?php else: ?>
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm table-bordered small mb-0">
+                        <thead><tr><th>COBERTURA</th><th>COLONIA</th><th>CIUDAD</th><th>MUNICIPIO</th><th>ESTADO</th></tr></thead>
+                        <tbody>
+                        <?php foreach($matches as $result): ?>
+                        <tr>
+                            <td><?= htmlspecialchars($result->cobertura) ?></td>
+                            <td><?= htmlspecialchars($result->colonia) ?></td>
+                            <td><?= htmlspecialchars($result->ciudad) ?></td>
+                            <td><?= htmlspecialchars($result->municipio) ?></td>
+                            <td><?= htmlspecialchars($result->estado) ?></td>
+                        </tr>
+                        <?php endforeach ?>
+                        </tbody>
+                    </table>
+                </div>
+                <?php endif ?>
+                <?php endforeach ?>
+                <?php endif ?>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <?php $template->stop() ?>
 <?php $template->expand('layouts/main') ?>
