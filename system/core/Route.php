@@ -11,7 +11,7 @@ class Route {
     
     public function __construct()
     {
-        $this->url = array_shift($_GET);
+        $this->url = array_shift($_GET) ?? '';
         $this->slashes = explode('/', $this->url);
         $this->routes = config('routes');
         
