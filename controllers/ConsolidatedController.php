@@ -216,7 +216,9 @@ class ConsolidatedController extends Controller {
         if( ! $consolidated = $model->find($id) )
             return redirect('consolidados');
 
-        list($consolidated->notificacion_fecha, $consolidated->notificacion_hora) = explode(' ', $consolidated->notificacion_at);
+        $parts = explode(' ', (string) $consolidated->notificacion_at, 2);
+        $consolidated->notificacion_fecha = $parts[0];
+        $consolidated->notificacion_hora = $parts[1] ?? '';
         
         $model_clients = new Client;
         $clients = $model_clients->availables();
