@@ -12,7 +12,7 @@
                 </div>
                 <p class="lead m-0">
                     <span>Consolidados</span>
-                    <span class="badge badge-primary badge-pill"><?= count($consolidated) ?></span>
+                    <span class="badge badge-primary badge-pill"><?= $pagination['total'] ?></span>
                 </p>
             </div>
             
@@ -67,6 +67,27 @@
                         </tbody>
                     </table>
                 </div>
+            <?php endif ?>
+            <?php if( $pagination['total'] ): ?>
+            <div class="card-footer d-flex flex-wrap justify-content-between align-items-center">
+                <span class="small text-muted">Mostrando <?= ($pagination['page'] - 1) * $pagination['perPage'] + 1 ?>–<?= min($pagination['page'] * $pagination['perPage'], $pagination['total']) ?> de <?= $pagination['total'] ?> · Página <?= $pagination['page'] ?> de <?= $pagination['pages'] ?></span>
+                <?php if( $pagination['pages'] > 1 ): ?>
+                <?php $pageFilters = ['cliente' => $filters['client'] ?? 'todos', 'desde' => $filters['from'], 'hasta' => $filters['to'], 'estatus' => $filters['status']] ?>
+                <nav aria-label="Paginación de consolidados">
+                    <ul class="pagination pagination-sm mb-0">
+                        <?php if( $pagination['page'] > 1 ): ?>
+                        <li class="page-item"><a class="page-link" href="<?= htmlspecialchars(url('consolidados').'?'.http_build_query(array_merge($pageFilters, ['pagina' => $pagination['page'] - 1]))) ?>">Anterior</a></li>
+                        <?php endif ?>
+                        <?php for( $p = max(1, $pagination['page'] - 2); $p <= min($pagination['pages'], $pagination['page'] + 2); $p++ ): ?>
+                        <li class="page-item <?= $p === $pagination['page'] ? 'active' : '' ?>"><a class="page-link" <?= $p === $pagination['page'] ? 'aria-current="page"' : '' ?> href="<?= htmlspecialchars(url('consolidados').'?'.http_build_query(array_merge($pageFilters, ['pagina' => $p]))) ?>"><?= $p ?></a></li>
+                        <?php endfor ?>
+                        <?php if( $pagination['page'] < $pagination['pages'] ): ?>
+                        <li class="page-item"><a class="page-link" href="<?= htmlspecialchars(url('consolidados').'?'.http_build_query(array_merge($pageFilters, ['pagina' => $pagination['page'] + 1]))) ?>">Siguiente</a></li>
+                        <?php endif ?>
+                    </ul>
+                </nav>
+                <?php endif ?>
+            </div>
             <?php endif ?>
         </div>
     </div>

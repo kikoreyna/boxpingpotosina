@@ -13,15 +13,29 @@ class ConsolidatedController extends Controller {
     public function index()
     {
         $filters = $this->getFilters();
-
-        // die(
-        //     var_dump($filters)
-        // );
+        foreach( ['from', 'to'] as $key )
+        {
+            $value = $filters[$key];
+            $date = is_string($value) ? \DateTime::createFromFormat('!Y-m-d', $value) : false;
+            if( !$date || $date->format('Y-m-d') !== $value )
+            {
+                $this->message(['danger', 'Selecciona fechas válidas para consultar los consolidados.']);
+                return redirect('consolidados');
+            }
+        }
+        if( $filters['from'] > $filters['to'] || (!is_null($filters['client']) && $filters['client'] !== 'todos'
+            && (!is_string($filters['client']) || !ctype_digit($filters['client']) || (int) $filters['client'] < 1)) )
+        {
+            $this->message(['danger', 'Selecciona un cliente y rango de fechas válidos.']);
+            return redirect('consolidados');
+        }
 
         $model = new Consolidated;
         $model_entry = new Entry;
-        $result = $model->allWithRelationsFiltered($filters);
-        $consolidated = is_array($result) ? $result : [$result];
+        $requestedPage = $this->request->has('pagina', 'get') ? $this->request->get('pagina', 'get') : '1';
+        $page = is_string($requestedPage) && ctype_digit($requestedPage) && (int) $requestedPage > 0 ? (int) $requestedPage : 1;
+        $pagination = $model->filteredPage($filters, $page);
+        $consolidated = $pagination['items'];
         $inputs = $this->getInputs(new Client, $filters);
 
         foreach($consolidated as $c)
@@ -39,7 +53,7 @@ class ConsolidatedController extends Controller {
 
         // die( print_r($consolidated) );
         
-        return view('consolidated/index', compact('consolidated','filters', 'inputs'));
+        return view('consolidated/index', compact('consolidated','filters', 'inputs', 'pagination'));
     }
 
     private function getFilters()

@@ -39,6 +39,29 @@ class Consolidated extends Model
         return $this->raw($query, true);
     }
 
+    public function filteredPage(array $filters, $page, $perPage = 15)
+    {
+        $where = ' WHERE DATE(cs.created_at) BETWEEN ? AND ?';
+        $params = [$filters['from'], $filters['to']];
+        if( !is_null($filters['client']) && $filters['client'] !== 'todos' )
+        {
+            $where .= ' AND cs.cliente_id = ?';
+            $params[] = $filters['client'];
+        }
+        if( $filters['status'] !== 'cualquiera' )
+            $where .= $filters['status'] === 'abierto' ? ' AND cs.cerrado_at IS NULL' : ' AND cs.cerrado_at IS NOT NULL';
+
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM {$this->table} cs INNER JOIN {$this->clients_table} c ON cs.cliente_id = c.id".$where);
+        $stmt->execute($params);
+        $total = (int) $stmt->fetchColumn();
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min((int) $page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $stmt = $this->pdo->prepare($this->getQueryRelations($where." ORDER BY cs.id DESC LIMIT {$perPage} OFFSET {$offset}"));
+        $stmt->execute($params);
+        return ['items' => $stmt->fetchAll(\PDO::FETCH_OBJ), 'total' => $total, 'page' => $page, 'pages' => $pages, 'perPage' => $perPage];
+    }
+
     public function withRelations($id, $column = 'id')
     {
         $query = "SELECT cs.*, 
