@@ -20,6 +20,7 @@
                     <button class="btn btn-primary" type="submit">Consultar salidas</button>
                 </form>
             </div>
+            <?php if( is_super_admin() ): ?>
             <div class="col-lg-6 mb-3">
                 <h5>Zona Plus de Paquetexpress</h5>
                 <p>Selecciona un cliente o un consolidado. Se revisa el CP del destinatario para domicilio y el del aliado para domicilio aliado; ocurre no se incluye.</p>
@@ -57,6 +58,7 @@
                     <button class="btn btn-primary" type="submit">Consultar Zona Plus</button>
                 </form>
             </div>
+            <?php endif ?>
         </div>
     </div>
 </div>

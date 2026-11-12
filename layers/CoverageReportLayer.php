@@ -6,7 +6,7 @@ class CoverageReportLayer extends Layer
 {
     static public function run($action)
     {
-        if( !self::only(['superadministrador']) )
+        if( !self::only(['administrador', 'documentador']) )
         {
             redirect('signout');
             exit;

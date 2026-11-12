@@ -35,12 +35,12 @@
       <li class="nav-item">
         <a href="<?= url('transportadoras') ?>" class="nav-link">Transportadoras</a>
       </li>
+      <li class="nav-item">
+        <a href="<?= url('reportes-cobertura') ?>" class="nav-link">Reportes</a>
+      </li>
       <?php if( is_super_admin() ): ?>
       <li class="nav-item">
         <a href="<?= url('coberturas-transportadoras') ?>" class="nav-link">Coberturas</a>
-      </li>
-      <li class="nav-item">
-        <a href="<?= url('reportes-cobertura') ?>" class="nav-link">Reportes</a>
       </li>
       <?php endif ?>
       <li class="nav-item">

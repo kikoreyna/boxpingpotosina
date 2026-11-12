@@ -27,6 +27,8 @@ class CoverageReportController extends Controller
                 || !is_string($clientId) || !is_string($consolidatedId) || !is_string($format) || !is_string($from) || !is_string($to)
                 || !in_array($format, ['', 'csv'], true) )
                 $error = 'Los parámetros del reporte no son válidos.';
+            elseif( $report === 'zona_plus' && !is_super_admin() )
+                $error = 'No tienes permiso para consultar este reporte.';
             elseif( ($clientId === '') === ($consolidatedId === '') || ($report === 'salidas' && $clientId !== '') )
                 $error = $report === 'salidas' ? 'Selecciona un consolidado.' : 'Selecciona un cliente o un consolidado, no ambos.';
             elseif( $clientId !== '' && ($dateError = CoverageReport::dateRangeError($from, $to)) )
@@ -60,7 +62,7 @@ class CoverageReportController extends Controller
 
         if( $generated && $format === 'csv' )
             return $this->download($report, $headers, $rows, $notes);
-        $clients = $model->clients();
+        $clients = is_super_admin() ? $model->clients() : [];
         $consolidations = $model->consolidations();
         if( !is_string($from) ) $from = '';
         if( !is_string($to) ) $to = '';
