@@ -10,6 +10,18 @@ $join = function(array $parts) use ($h) { return $h(implode(', ', array_filter($
     <div class="card-header bg-info text-white py-2">Datos de la guía <?= $h($e->numero) ?></div>
     <div class="card-body small">
 
+        <?php $incidente = trim((string) $e->salida_incidente); ?>
+        <div class="mb-3">
+            <span class="text-muted d-block">Incidencia</span>
+            <?php if( ! $has_wayout ): ?>
+            <span class="badge badge-secondary">Sin guía de salida</span>
+            <?php elseif( $incidente === '' || $incidente === 'ninguna' ): ?>
+            <span class="badge badge-success">Sin incidencia</span>
+            <?php else: ?>
+            <span class="badge badge-danger"><?= $h($incidente) ?></span>
+            <?php endif ?>
+        </div>
+
         <?php if( $coming === 'entrada' ): ?>
         <div class="row mb-2">
             <div class="col-sm mb-2">
