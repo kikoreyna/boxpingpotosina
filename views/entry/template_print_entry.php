@@ -34,6 +34,31 @@
             <td><?= $entry->destinatario_postal ?></td>
         </tr>
 
+        <?php elseif( $entry->salida_cobertura === 'domicilio_aliado' ): ?>
+        <tr>
+            <td colspan="2" class="bg-light" style="text-align:center">Domicilio Aliado</td>
+        </tr>
+        <tr>
+            <td class="bg-light">Dirección</td>
+            <td><?= $entry->salida_aliado_direccion ?></td>
+        </tr>
+        <tr>
+            <td class="bg-light">Postal</td>
+            <td><?= $entry->salida_aliado_postal ?></td>
+        </tr>
+        <tr>
+            <td class="bg-light">Ciudad</td>
+            <td><?= $entry->salida_aliado_ciudad ?></td>
+        </tr>
+        <tr>
+            <td class="bg-light">Estado</td>
+            <td><?= $entry->salida_aliado_estado ?></td>
+        </tr>
+        <tr>
+            <td class="bg-light">País</td>
+            <td><?= $entry->salida_aliado_pais ?></td>
+        </tr>
+
         <?php else: ?>
         <tr>
             <td colspan="2" class="bg-light" style="text-align:center">Información de ocurre</td>
