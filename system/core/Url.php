@@ -64,14 +64,14 @@ class Url {
         return $uri;
     }
 
-    static public function getRoute($url, $args = null)
+    static public function getRoute($url, $args = [])
     {   
         $self  = self::getInstance();
         $query = $self->getQuery($args);
         return $self->base.$url.$query;
     }
 
-    static public function redirect($url, $args = null)
+    static public function redirect($url, $args = [])
     {
         $self  = self::getInstance();
         $route = self::getRoute($url, $args);

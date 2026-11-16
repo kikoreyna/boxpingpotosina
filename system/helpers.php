@@ -10,17 +10,17 @@ function is_super_admin()
     return session_get('user', 'type') === 'superadministrador';
 }
 
-function home_url(array $arguments = null)
+function home_url(array $arguments = [])
 {
     return System\Core\Url::getRoute('', $arguments);
 }
 
-function url($route, array $arguments = null)
+function url($route, array $arguments = [])
 {
     return System\Core\Url::getRoute($route, $arguments);
 }
 
-function redirect($string, array $arguments = null)
+function redirect($string, array $arguments = [])
 {
     return System\Core\Url::redirect($string, $arguments);
 }
