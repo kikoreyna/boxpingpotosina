@@ -2,7 +2,7 @@
 <?php $template->insert('partials/alert') ?>
 
 <div class="card mb-3">
-    <div class="card-header">Mis consolidados <span class="badge badge-primary badge-pill"><?= count($consolidated) ?></span></div>
+    <div class="card-header">Mis consolidados abiertos <span class="badge badge-primary badge-pill"><?= count($consolidated) ?></span></div>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover table-sm small m-0">
@@ -20,7 +20,7 @@
                     </tr>
                 <?php endforeach ?>
                 <?php if( !$consolidated ): ?>
-                    <tr><td colspan="5" class="text-center text-muted">Sin consolidados</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted">Sin consolidados abiertos</td></tr>
                 <?php endif ?>
                 </tbody>
             </table>
@@ -31,11 +31,12 @@
 <div class="card mb-3">
     <div class="card-header">
         <form action="<?= url('cliente') ?>" method="get" class="form-inline">
-            <span class="mr-3">Mis guías <span class="badge badge-primary badge-pill"><?= count($entries) ?></span></span>
+            <span class="mr-3">Buscar guías<?php if( $search !== '' ): ?> <span class="badge badge-primary badge-pill"><?= count($entries) ?></span><?php endif ?></span>
             <input type="text" name="q" value="<?= htmlspecialchars($search) ?>" class="form-control form-control-sm mr-2" placeholder="Guía, consolidado o rastreo">
             <button class="btn btn-sm btn-secondary">Buscar</button>
         </form>
     </div>
+    <?php if( $search !== '' ): ?>
     <div class="card-body p-0">
         <div class="table-responsive">
             <table class="table table-hover table-sm small m-0">
@@ -55,12 +56,13 @@
                     </tr>
                 <?php endforeach ?>
                 <?php if( !$entries ): ?>
-                    <tr><td colspan="7" class="text-center text-muted">Sin guías</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted">Sin guías para esta búsqueda</td></tr>
                 <?php endif ?>
                 </tbody>
             </table>
         </div>
     </div>
+    <?php endif ?>
 </div>
 
 <?php $template->stop() ?>

@@ -24,23 +24,24 @@ class ClientPortalController extends Controller {
         $consolidated = $db->raw(
             "SELECT cs.id, cs.numero, cs.created_at, cs.cerrado_at,
                 (SELECT COUNT(*) FROM entradas WHERE consolidado_id = cs.id) AS entries_count
-             FROM consolidados cs WHERE cs.cliente_id = {$client_id} ORDER BY cs.id DESC", true);
+             FROM consolidados cs
+             WHERE cs.cliente_id = {$client_id} AND cs.cerrado_at IS NULL
+             ORDER BY cs.id DESC", true);
 
-        $where = '';
+        $entries = [];
         if( $search !== '' ) {
             $like = \System\Core\Connection::getInstance()->quote('%'.$search.'%');
-            $where = " AND (e.numero LIKE {$like} OR cs.numero LIKE {$like} OR wo.rastreo LIKE {$like})";
+            $entries = $db->raw(
+                "SELECT e.id, e.numero, e.created_at, cs.numero AS consolidado_numero,
+                    wo.rastreo, wo.status, t.nombre AS transportadora
+                 FROM entradas e
+                 LEFT JOIN consolidados cs ON cs.id = e.consolidado_id
+                 LEFT JOIN salidas wo ON wo.entrada_id = e.id
+                 LEFT JOIN transportadoras t ON t.id = wo.transportadora_id
+                 WHERE e.cliente_id = {$client_id}
+                   AND (e.numero LIKE {$like} OR cs.numero LIKE {$like} OR wo.rastreo LIKE {$like})
+                 ORDER BY e.id DESC LIMIT 200", true);
         }
-
-        $entries = $db->raw(
-            "SELECT e.id, e.numero, e.created_at, cs.numero AS consolidado_numero,
-                wo.rastreo, wo.status, t.nombre AS transportadora
-             FROM entradas e
-             LEFT JOIN consolidados cs ON cs.id = e.consolidado_id
-             LEFT JOIN salidas wo ON wo.entrada_id = e.id
-             LEFT JOIN transportadoras t ON t.id = wo.transportadora_id
-             WHERE e.cliente_id = {$client_id} {$where}
-             ORDER BY e.id DESC LIMIT 200", true);
 
         return view('portal/index', compact('consolidated', 'entries', 'search'));
     }
