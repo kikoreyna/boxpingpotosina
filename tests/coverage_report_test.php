@@ -89,8 +89,52 @@ verify(strpos($csv, "'=FORMULA") !== false && strpos($csv, "'  +CMD") !== false 
 verify(strpos($csv, '01234') !== false, 'El CSV debe preservar los ceros iniciales.');
 
 ob_start();
+$invoke('downloadExcel', ['Entrada', 'Rastreo'], [
+    ['E1', '00123456789012345678'],
+    ['E2', '=FORMULA'],
+    ['E3', 'Sin rastreo'],
+], ['Consolidado: C1']);
+$xlsx = ob_get_clean();
+$file = tempnam(sys_get_temp_dir(), 'reporte_test_');
+if( $file === false )
+    throw new RuntimeException('No se pudo crear el archivo temporal de prueba.');
+try {
+    file_put_contents($file, $xlsx);
+    $zip = new ZipArchive;
+    verify($zip->open($file) === true, 'La descarga debe ser un archivo Excel válido.');
+    $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+    $xml = simplexml_load_string($sheet);
+    $xml->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+    $cells = $xml->xpath('//x:c[@r="B2" or @r="B3" or @r="B4"]');
+    verify(count($cells) === 3 && (string) $cells[0]['t'] === 'inlineStr' && (string) $cells[0]->is->t === '00123456789012345678', 'El rastreo largo y sus ceros iniciales deben conservarse como texto.');
+    verify((string) $cells[1]['t'] === 'inlineStr' && (string) $cells[1]->is->t === '=FORMULA', 'Los rastreos no deben interpretarse como fórmulas.');
+    verify((string) $cells[2]->is->t === 'Sin rastreo' && strpos($sheet, 'Consolidado: C1') !== false, 'El Excel debe conservar los textos y notas del reporte.');
+} finally {
+    unlink($file);
+}
+
+ob_start();
 $invoke('download', 'zona_plus', $headers, $rows, $notes);
 $zoneCsv = ob_get_clean();
 verify(strpos($zoneCsv, 'E6') !== false && strpos($zoneCsv, 'E2') !== false && strpos($zoneCsv, 'E7') === false && strpos($zoneCsv, 'No aplica') !== false, 'El CSV debe reflejar las mismas reglas de Zona Plus.');
+
+function url($route) { return '/'.$route; }
+function is_super_admin() { return true; }
+class CoverageReportTestTemplate {
+    public function fill($name) {}
+    public function stop() {}
+    public function expand($name) {}
+}
+$template = new CoverageReportTestTemplate;
+$clients = $consolidations = $headers = $rows = $notes = [];
+$clientId = $consolidatedId = $from = $to = $error = '';
+$generated = true;
+foreach( ['salidas' => 'xlsx', 'zona_plus' => 'csv'] as $report => $format ) {
+    ob_start();
+    require dirname(__DIR__).'/views/coverage-report/index.php';
+    $html = ob_get_clean();
+    verify(strpos($html, 'formato='.$format) !== false, 'El botón debe descargar el formato correspondiente al reporte.');
+}
 
 echo "Pruebas de reportes correctas.\n";

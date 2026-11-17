@@ -25,7 +25,8 @@ class CoverageReportController extends Controller
         {
             if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus'], true)
                 || !is_string($clientId) || !is_string($consolidatedId) || !is_string($format) || !is_string($from) || !is_string($to)
-                || !in_array($format, ['', 'csv'], true) )
+                || !in_array($format, ['', 'csv', 'xlsx'], true)
+                || ($format === 'xlsx' && $report !== 'salidas') )
                 $error = 'Los parámetros del reporte no son válidos.';
             elseif( $report === 'zona_plus' && !is_super_admin() )
                 $error = 'No tienes permiso para consultar este reporte.';
@@ -62,6 +63,18 @@ class CoverageReportController extends Controller
 
         if( $generated && $format === 'csv' )
             return $this->download($report, $headers, $rows, $notes);
+        if( $generated && $format === 'xlsx' )
+        {
+            try
+            {
+                return $this->downloadExcel($headers, $rows, $notes);
+            }
+            catch( \RuntimeException $e )
+            {
+                error_log('Error al exportar reporte de salidas: '.$e->getMessage());
+                $error = 'No fue posible generar el archivo Excel.';
+            }
+        }
         $clients = is_super_admin() ? $model->clients() : [];
         $consolidations = $model->consolidations();
         if( !is_string($from) ) $from = '';
@@ -140,6 +153,22 @@ class CoverageReportController extends Controller
         foreach( $model->paquetexpressLoads() as $load )
             $notes[] = 'Última carga de '.$load->nombre.': '.$load->cargado_at.' ('.$load->tipo_carga.').';
         return [$headers, $rows, $notes];
+    }
+
+    private function downloadExcel(array $headers, array $rows, array $notes)
+    {
+        $export = array_merge([$headers], $rows, [[]]);
+        foreach( $notes as $note )
+            $export[] = [$note];
+
+        $file = \System\Core\Spreadsheet::create($export);
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="reporte-salidas.xlsx"');
+        header('Content-Length: '.filesize($file));
+        if( readfile($file) === false )
+            error_log('Error al enviar el archivo Excel del reporte de salidas');
+        if( !unlink($file) )
+            error_log('Error al eliminar el archivo temporal del reporte de salidas');
     }
 
     private function download($report, array $headers, array $rows, array $notes)

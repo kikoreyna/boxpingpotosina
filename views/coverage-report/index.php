@@ -67,11 +67,13 @@
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span class="lead"><?= $report === 'salidas' ? 'Salidas por consolidado' : 'Zona Plus de Paquetexpress' ?> — <?= count($rows) ?> resultados</span>
-        <a class="btn btn-outline-success btn-sm" href="<?= htmlspecialchars(url('reportes-cobertura').'?'.http_build_query(['reporte' => $report, 'cliente' => $clientId, 'consolidado' => $consolidatedId, 'desde' => $from, 'hasta' => $to, 'formato' => 'csv'])) ?>">Descargar CSV</a>
+        <a class="btn btn-outline-success btn-sm" href="<?= htmlspecialchars(url('reportes-cobertura').'?'.http_build_query(['reporte' => $report, 'cliente' => $clientId, 'consolidado' => $consolidatedId, 'desde' => $from, 'hasta' => $to, 'formato' => $report === 'salidas' ? 'xlsx' : 'csv'])) ?>">Descargar <?= $report === 'salidas' ? 'Excel' : 'CSV' ?></a>
     </div>
     <div class="card-body">
         <?php foreach($notes as $note): ?><p class="small text-muted mb-1"><?= htmlspecialchars($note) ?></p><?php endforeach ?>
-        <p class="small text-muted">Para conservar ceros iniciales, importa los códigos postales y rastreos como texto en Excel.</p>
+        <?php if( $report === 'zona_plus' ): ?>
+        <p class="small text-muted">Para conservar ceros iniciales, importa los códigos postales como texto en Excel.</p>
+        <?php endif ?>
     </div>
     <?php if( $rows ): ?>
     <div class="table-responsive">
