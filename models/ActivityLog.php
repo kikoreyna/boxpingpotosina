@@ -272,8 +272,9 @@ class ActivityLog
         }
     }
 
-    public function search(array $filters = [])
+    public function search(array $filters = [], $page = 1, $perPage = 500)
     {
+        $perPage = max(1, (int) $perPage);
         $where = [];
         $params = [];
 
@@ -323,9 +324,18 @@ class ActivityLog
             $params[] = '%' . $filters['q'] . '%';
         }
 
-        $sql = "SELECT b.*, {$detail} AS detalle_visible" . $from
-             . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' ORDER BY b.id DESC LIMIT 500';
-        $stmt = Connection::getInstance()->prepare($sql);
+        $whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+        $connection = Connection::getInstance();
+        $stmt = $connection->prepare('SELECT COUNT(*)' . $from . $whereSql);
+        $stmt->execute($params);
+        $total = (int) $stmt->fetchColumn();
+
+        $pages = max(1, (int) ceil($total / $perPage));
+        $page = max(1, min((int) $page, $pages));
+        $offset = ($page - 1) * $perPage;
+        $sql = "SELECT b.*, {$detail} AS detalle_visible" . $from . $whereSql
+             . " ORDER BY b.id DESC LIMIT {$perPage} OFFSET {$offset}";
+        $stmt = $connection->prepare($sql);
         $stmt->execute($params);
         $logs = $stmt->fetchAll(PDO::FETCH_OBJ);
         $this->preloadHistoricalReferences($logs);
@@ -334,6 +344,12 @@ class ActivityLog
             $log->cambios_visible = $log->accion === 'edicion'
                 ? $this->historicalChanges($log->cambios) : $log->cambios;
         }
-        return $logs;
+        return [
+            'items' => $logs,
+            'total' => $total,
+            'page' => $page,
+            'pages' => $pages,
+            'perPage' => $perPage,
+        ];
     }
 }

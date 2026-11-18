@@ -3,8 +3,8 @@
 
 <div class="card">
     <div class="card-header">
-        <p class="m-0 lead">Bitácora de movimientos <span class="badge badge-primary badge-pill"><?= count($logs) ?></span></p>
-        <small class="text-muted">Se muestran los últimos 500 movimientos que coinciden con el filtro.</small>
+        <p class="m-0 lead">Bitácora de movimientos <span class="badge badge-primary badge-pill"><?= $pagination['total'] ?></span></p>
+        <small class="text-muted">Se muestran hasta 500 movimientos por página.</small>
         <small class="text-muted d-block">En movimientos anteriores, los nombres relacionados se consultan con sus valores actuales.</small>
     </div>
     <div class="card-body border-bottom">
@@ -92,6 +92,34 @@
     </div>
     <?php else: ?>
     <div class="card-body text-muted">No hay movimientos registrados.</div>
+    <?php endif ?>
+    <?php if( $pagination['total'] ): ?>
+    <div class="card-footer d-flex flex-wrap justify-content-between align-items-center">
+        <span class="small text-muted">Mostrando <?= ($pagination['page'] - 1) * $pagination['perPage'] + 1 ?>–<?= min($pagination['page'] * $pagination['perPage'], $pagination['total']) ?> de <?= $pagination['total'] ?> · Página <?= $pagination['page'] ?> de <?= $pagination['pages'] ?></span>
+        <?php if( $pagination['pages'] > 1 ): ?>
+        <?php $pageFilters = [
+            'tabla' => $filters['table'],
+            'accion' => $filters['action'],
+            'usuario' => $filters['user_id'],
+            'desde' => $filters['from'],
+            'hasta' => $filters['to'],
+            'buscar' => $filters['q'],
+        ] ?>
+        <nav aria-label="Paginación de bitácora">
+            <ul class="pagination pagination-sm mb-0">
+                <?php if( $pagination['page'] > 1 ): ?>
+                <li class="page-item"><a class="page-link" href="<?= htmlspecialchars(url('bitacora').'?'.http_build_query(array_merge($pageFilters, ['pagina' => $pagination['page'] - 1]))) ?>">Anterior</a></li>
+                <?php endif ?>
+                <?php for( $p = max(1, $pagination['page'] - 2); $p <= min($pagination['pages'], $pagination['page'] + 2); $p++ ): ?>
+                <li class="page-item <?= $p === $pagination['page'] ? 'active' : '' ?>"><a class="page-link" <?= $p === $pagination['page'] ? 'aria-current="page"' : '' ?> href="<?= htmlspecialchars(url('bitacora').'?'.http_build_query(array_merge($pageFilters, ['pagina' => $p]))) ?>"><?= $p ?></a></li>
+                <?php endfor ?>
+                <?php if( $pagination['page'] < $pagination['pages'] ): ?>
+                <li class="page-item"><a class="page-link" href="<?= htmlspecialchars(url('bitacora').'?'.http_build_query(array_merge($pageFilters, ['pagina' => $pagination['page'] + 1]))) ?>">Siguiente</a></li>
+                <?php endif ?>
+            </ul>
+        </nav>
+        <?php endif ?>
+    </div>
     <?php endif ?>
 </div>
 

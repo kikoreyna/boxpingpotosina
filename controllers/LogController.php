@@ -17,12 +17,16 @@ class LogController extends Controller {
             'q'       => $this->get('buscar'),
         ];
 
-        $logs = (new ActivityLog)->search($filters);
+        $requestedPage = $this->get('pagina');
+        $page = is_string($requestedPage) && ctype_digit($requestedPage) && (int) $requestedPage > 0
+            ? (int) $requestedPage : 1;
+        $pagination = (new ActivityLog)->search($filters, $page);
+        $logs = $pagination['items'];
         $tables = ActivityLog::labels();
         $actions = ActivityLog::ACTIONS;
         $users = (new User)->where('tipo', '<>', 'cliente');
 
-        return view('log/index', compact('logs', 'filters', 'tables', 'actions', 'users'));
+        return view('log/index', compact('logs', 'filters', 'tables', 'actions', 'users', 'pagination'));
     }
 
     private function get($key)
