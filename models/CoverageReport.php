@@ -29,10 +29,10 @@ class CoverageReport extends Model
         {
             if( !is_string($date) || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date)
                 || (int) substr($date, 0, 4) < 1000 )
-                return 'Selecciona fechas de entrada válidas para el reporte por cliente.';
+                return 'Selecciona fechas de entrada válidas para el reporte.';
             $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
             if( !$parsed || $parsed->format('Y-m-d') !== $date )
-                return 'Selecciona fechas de entrada válidas para el reporte por cliente.';
+                return 'Selecciona fechas de entrada válidas para el reporte.';
         }
         return $from > $to ? 'La fecha inicial no puede ser posterior a la fecha final.' : '';
     }
@@ -69,6 +69,29 @@ class CoverageReport extends Model
              ORDER BY e.id, s.id"
         );
         $stmt->execute($values);
+        return $stmt->fetchAll(\PDO::FETCH_OBJ);
+    }
+
+    public function measures($type, $id, $from, $to)
+    {
+        if( !in_array($type, ['cliente', 'consolidado'], true) )
+            throw new \InvalidArgumentException('El tipo de filtro no es válido.');
+        if( $error = self::dateRangeError($from, $to) )
+            throw new \InvalidArgumentException($error);
+
+        $column = $type === 'cliente' ? 'e.cliente_id' : 'e.consolidado_id';
+        $stmt = $this->pdo->prepare(
+            "SELECT e.id AS entrada_id, e.numero AS entrada, e.created_at AS fecha_entrada,
+                    c.numero AS consolidado, cl.nombre AS cliente,
+                    m.etapa, m.peso, m.medida_peso, m.ancho, m.altura, m.profundidad, m.medida_volumen
+             FROM entradas e
+             LEFT JOIN consolidados c ON c.id = e.consolidado_id
+             LEFT JOIN clientes cl ON cl.id = e.cliente_id
+             LEFT JOIN entrada_medidas m ON m.entrada_id = e.id
+             WHERE {$column} = ? AND e.created_at >= ? AND e.created_at <= ?
+             ORDER BY e.id, m.id"
+        );
+        $stmt->execute([$id, $from.' 00:00:00', $to.' 23:59:59']);
         return $stmt->fetchAll(\PDO::FETCH_OBJ);
     }
 

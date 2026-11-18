@@ -5,6 +5,14 @@ use System\Core\Controller;
 
 class CoverageReportController extends Controller
 {
+    private const MEASURE_STAGES = [
+        'cliente' => 'Cliente',
+        'bodega_usa' => 'Bodega USA',
+        'bodega_mex_entrada' => 'Bodega México entrada',
+        'bodega_mex_salida' => 'Bodega México salida',
+        'transportadora' => 'Transportadora',
+    ];
+
     public function index()
     {
         $model = new CoverageReport;
@@ -15,6 +23,7 @@ class CoverageReportController extends Controller
         $format = $params['formato'] ?? '';
         $from = $params['desde'] ?? '';
         $to = $params['hasta'] ?? '';
+        $stage = $params['etapa'] ?? '';
         $error = '';
         $headers = [];
         $rows = [];
@@ -23,16 +32,18 @@ class CoverageReportController extends Controller
 
         if( $report !== '' )
         {
-            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus'], true)
+            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus', 'medidas'], true)
                 || !is_string($clientId) || !is_string($consolidatedId) || !is_string($format) || !is_string($from) || !is_string($to)
                 || !in_array($format, ['', 'csv', 'xlsx'], true)
-                || ($format === 'xlsx' && $report !== 'salidas') )
+                || ($format === 'xlsx' && !in_array($report, ['salidas', 'medidas'], true)) )
                 $error = 'Los parámetros del reporte no son válidos.';
-            elseif( $report === 'zona_plus' && !is_super_admin() )
+            elseif( in_array($report, ['zona_plus', 'medidas'], true) && !is_super_admin() )
                 $error = 'No tienes permiso para consultar este reporte.';
+            elseif( $report === 'medidas' && (!is_string($stage) || ($stage !== '' && !array_key_exists($stage, self::MEASURE_STAGES))) )
+                $error = 'Selecciona una etapa válida.';
             elseif( ($clientId === '') === ($consolidatedId === '') || ($report === 'salidas' && $clientId !== '') )
                 $error = $report === 'salidas' ? 'Selecciona un consolidado.' : 'Selecciona un cliente o un consolidado, no ambos.';
-            elseif( $clientId !== '' && ($dateError = CoverageReport::dateRangeError($from, $to)) )
+            elseif( ($clientId !== '' || $report === 'medidas') && ($dateError = CoverageReport::dateRangeError($from, $to)) )
                 $error = $dateError;
             else
             {
@@ -47,13 +58,18 @@ class CoverageReportController extends Controller
                         $error = 'No hay cobertura de Paquetexpress cargada. Carga el archivo antes de consultar Zona Plus.';
                     else
                     {
-                        $entries = $model->entries($type, (int) $id, $report === 'zona_plus', $from, $to);
-                        if( $report === 'salidas' )
-                            [$headers, $rows, $notes] = $this->outgoingReport($entries);
+                        if( $report === 'medidas' )
+                            [$headers, $rows, $notes] = $this->measuresReport($model->measures($type, (int) $id, $from, $to), $stage);
                         else
-                            [$headers, $rows, $notes] = $this->zoneReport($model, $entries);
+                        {
+                            $entries = $model->entries($type, (int) $id, $report === 'zona_plus', $from, $to);
+                            if( $report === 'salidas' )
+                                [$headers, $rows, $notes] = $this->outgoingReport($entries);
+                            else
+                                [$headers, $rows, $notes] = $this->zoneReport($model, $entries);
+                        }
                         array_unshift($notes, ($type === 'cliente' ? 'Cliente: ' : 'Consolidado: ').$filterName);
-                        if( $type === 'cliente' )
+                        if( $type === 'cliente' || $report === 'medidas' )
                             $notes[] = 'Fecha de creación de entrada: '.$from.' a '.$to.' (ambos días incluidos).';
                         $generated = true;
                     }
@@ -67,11 +83,11 @@ class CoverageReportController extends Controller
         {
             try
             {
-                return $this->downloadExcel($headers, $rows, $notes);
+                return $this->downloadExcel($headers, $rows, $notes, $report);
             }
             catch( \RuntimeException $e )
             {
-                error_log('Error al exportar reporte de salidas: '.$e->getMessage());
+                error_log('Error al exportar reporte '.$report.': '.$e->getMessage());
                 $error = 'No fue posible generar el archivo Excel.';
             }
         }
@@ -79,7 +95,42 @@ class CoverageReportController extends Controller
         $consolidations = $model->consolidations();
         if( !is_string($from) ) $from = '';
         if( !is_string($to) ) $to = '';
-        return view('coverage-report/index', compact('clients', 'consolidations', 'report', 'clientId', 'consolidatedId', 'from', 'to', 'error', 'headers', 'rows', 'notes', 'generated'));
+        if( !is_string($stage) ) $stage = '';
+        $measureStages = self::MEASURE_STAGES;
+        return view('coverage-report/index', compact('clients', 'consolidations', 'report', 'clientId', 'consolidatedId', 'from', 'to', 'stage', 'measureStages', 'error', 'headers', 'rows', 'notes', 'generated'));
+    }
+
+    private function measuresReport(array $records, $selectedStage = '')
+    {
+        $headers = ['Consolidado', 'Cliente', 'Entrada', 'Fecha de entrada', 'Etapa', 'Peso', 'Unidad de peso', 'Ancho', 'Altura', 'Profundidad', 'Unidad de dimensiones'];
+        $entries = [];
+        foreach( $records as $record )
+        {
+            if( !isset($entries[$record->entrada_id]) )
+                $entries[$record->entrada_id] = ['entry' => $record, 'measures' => []];
+            if( $record->etapa !== null )
+                $entries[$record->entrada_id]['measures'][$record->etapa][] = $record;
+        }
+
+        $rows = [];
+        foreach( $entries as $item )
+        {
+            $entry = $item['entry'];
+            foreach( self::MEASURE_STAGES as $stage => $label )
+            {
+                if( $selectedStage !== '' && $stage !== $selectedStage )
+                    continue;
+                foreach( $item['measures'][$stage] ?? [null] as $measure )
+                    $rows[] = [
+                        (string) ($entry->consolidado ?? ''), (string) ($entry->cliente ?? ''),
+                        (string) $entry->entrada, (string) $entry->fecha_entrada, $label,
+                        (string) ($measure->peso ?? ''), (string) ($measure->medida_peso ?? ''),
+                        (string) ($measure->ancho ?? ''), (string) ($measure->altura ?? ''),
+                        (string) ($measure->profundidad ?? ''), (string) ($measure->medida_volumen ?? ''),
+                    ];
+            }
+        }
+        return [$headers, $rows, ['Cada fila corresponde a una etapa de una entrada; los datos no registrados aparecen vacíos. Si hay varios registros para una etapa, se muestran todos.']];
     }
 
     private function outgoingReport(array $entries)
@@ -155,7 +206,7 @@ class CoverageReportController extends Controller
         return [$headers, $rows, $notes];
     }
 
-    private function downloadExcel(array $headers, array $rows, array $notes)
+    private function downloadExcel(array $headers, array $rows, array $notes, $report = 'salidas')
     {
         $export = array_merge([$headers], $rows, [[]]);
         foreach( $notes as $note )
@@ -163,12 +214,12 @@ class CoverageReportController extends Controller
 
         $file = \System\Core\Spreadsheet::create($export);
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="reporte-salidas.xlsx"');
+        header('Content-Disposition: attachment; filename="reporte-'.$report.'.xlsx"');
         header('Content-Length: '.filesize($file));
         if( readfile($file) === false )
-            error_log('Error al enviar el archivo Excel del reporte de salidas');
+            error_log('Error al enviar el archivo Excel del reporte '.$report);
         if( !unlink($file) )
-            error_log('Error al eliminar el archivo temporal del reporte de salidas');
+            error_log('Error al eliminar el archivo temporal del reporte '.$report);
     }
 
     private function download($report, array $headers, array $rows, array $notes)
