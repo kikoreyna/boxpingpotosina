@@ -32,10 +32,10 @@ class CoverageReportController extends Controller
 
         if( $report !== '' )
         {
-            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus', 'medidas'], true)
+            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus', 'medidas', 'observaciones'], true)
                 || !is_string($clientId) || !is_string($consolidatedId) || !is_string($format) || !is_string($from) || !is_string($to)
                 || !in_array($format, ['', 'csv', 'xlsx'], true)
-                || ($format === 'xlsx' && !in_array($report, ['salidas', 'medidas'], true)) )
+                || ($format === 'xlsx' && !in_array($report, ['salidas', 'medidas', 'observaciones'], true)) )
                 $error = 'Los parámetros del reporte no son válidos.';
             elseif( in_array($report, ['zona_plus', 'medidas'], true) && !is_super_admin() )
                 $error = 'No tienes permiso para consultar este reporte.';
@@ -43,7 +43,9 @@ class CoverageReportController extends Controller
                 $error = 'Selecciona una etapa válida.';
             elseif( ($clientId === '') === ($consolidatedId === '') || ($report === 'salidas' && $clientId !== '') )
                 $error = $report === 'salidas' ? 'Selecciona un consolidado.' : 'Selecciona un cliente o un consolidado, no ambos.';
-            elseif( ($clientId !== '' || $report === 'medidas') && ($dateError = CoverageReport::dateRangeError($from, $to)) )
+            elseif( (($report === 'observaciones' && ($from !== '' || $to !== ''))
+                || ($report !== 'observaciones' && ($clientId !== '' || $report === 'medidas')))
+                && ($dateError = CoverageReport::dateRangeError($from, $to)) )
                 $error = $dateError;
             else
             {
@@ -60,6 +62,8 @@ class CoverageReportController extends Controller
                     {
                         if( $report === 'medidas' )
                             [$headers, $rows, $notes] = $this->measuresReport($model->measures($type, (int) $id, $from, $to), $stage);
+                        elseif( $report === 'observaciones' )
+                            [$headers, $rows, $notes] = $this->observationsReport($model->observations($type, (int) $id, $from, $to));
                         else
                         {
                             $entries = $model->entries($type, (int) $id, $report === 'zona_plus', $from, $to);
@@ -69,7 +73,7 @@ class CoverageReportController extends Controller
                                 [$headers, $rows, $notes] = $this->zoneReport($model, $entries);
                         }
                         array_unshift($notes, ($type === 'cliente' ? 'Cliente: ' : 'Consolidado: ').$filterName);
-                        if( $type === 'cliente' || $report === 'medidas' )
+                        if( ($report === 'observaciones' && $from !== '') || ($report !== 'observaciones' && ($type === 'cliente' || $report === 'medidas')) )
                             $notes[] = 'Fecha de creación de entrada: '.$from.' a '.$to.' (ambos días incluidos).';
                         $generated = true;
                     }
@@ -91,13 +95,58 @@ class CoverageReportController extends Controller
                 $error = 'No fue posible generar el archivo Excel.';
             }
         }
-        $clients = is_super_admin() ? $model->clients() : [];
+        $clients = $model->clients();
         $consolidations = $model->consolidations();
         if( !is_string($from) ) $from = '';
         if( !is_string($to) ) $to = '';
         if( !is_string($stage) ) $stage = '';
         $measureStages = self::MEASURE_STAGES;
         return view('coverage-report/index', compact('clients', 'consolidations', 'report', 'clientId', 'consolidatedId', 'from', 'to', 'stage', 'measureStages', 'error', 'headers', 'rows', 'notes', 'generated'));
+    }
+
+    private function observationsReport(array $entries)
+    {
+        $headers = ['Consolidado', 'Cliente', 'Entrada', 'Fecha de entrada', 'Fecha de observación', 'Usuario', 'Observación'];
+        $rows = [];
+        $unreadable = 0;
+        foreach( $entries as $entry )
+        {
+            if( $entry->observaciones === null || $entry->observaciones === '' )
+                continue;
+            $observations = json_decode($entry->observaciones);
+            if( json_last_error() !== JSON_ERROR_NONE || !is_array($observations) )
+            {
+                $unreadable++;
+                error_log('Observaciones inválidas en entrada ID '.$entry->entrada_id);
+                continue;
+            }
+            $invalid = false;
+            foreach( $observations as $observation )
+            {
+                if( !is_object($observation) || !isset($observation->observacion) || !is_string($observation->observacion)
+                    || (isset($observation->nombre) && !is_string($observation->nombre))
+                    || (isset($observation->creado_at) && !is_string($observation->creado_at)) )
+                {
+                    $invalid = true;
+                    continue;
+                }
+                $rows[] = [
+                    (string) ($entry->consolidado ?? ''), (string) ($entry->cliente ?? ''),
+                    (string) $entry->entrada, (string) $entry->fecha_entrada,
+                    (string) ($observation->creado_at ?? ''), (string) ($observation->nombre ?? ''),
+                    $observation->observacion,
+                ];
+            }
+            if( $invalid )
+            {
+                $unreadable++;
+                error_log('Observaciones inválidas en entrada ID '.$entry->entrada_id);
+            }
+        }
+        $notes = ['Cada fila corresponde a una observación; las entradas sin observaciones no se incluyen.'];
+        if( $unreadable )
+            $notes[] = "Hay {$unreadable} entradas con observaciones que no se pudieron leer por completo; consulta al administrador.";
+        return [$headers, $rows, $notes];
     }
 
     private function measuresReport(array $records, $selectedStage = '')

@@ -95,6 +95,34 @@ class CoverageReport extends Model
         return $stmt->fetchAll(\PDO::FETCH_OBJ);
     }
 
+    public function observations($type, $id, $from = '', $to = '')
+    {
+        if( !in_array($type, ['cliente', 'consolidado'], true) )
+            throw new \InvalidArgumentException('El tipo de filtro no es válido.');
+        $column = $type === 'cliente' ? 'e.cliente_id' : 'e.consolidado_id';
+        $dates = '';
+        $values = [$id];
+        if( $from !== '' || $to !== '' )
+        {
+            if( $error = self::dateRangeError($from, $to) )
+                throw new \InvalidArgumentException($error);
+            $dates = ' AND e.created_at >= ? AND e.created_at <= ?';
+            $values[] = $from.' 00:00:00';
+            $values[] = $to.' 23:59:59';
+        }
+        $stmt = $this->pdo->prepare(
+            "SELECT e.id AS entrada_id, e.numero AS entrada, e.created_at AS fecha_entrada,
+                    c.numero AS consolidado, cl.nombre AS cliente, e.observaciones
+             FROM entradas e
+             LEFT JOIN consolidados c ON c.id = e.consolidado_id
+             LEFT JOIN clientes cl ON cl.id = e.cliente_id
+             WHERE {$column} = ? {$dates}
+             ORDER BY e.id"
+        );
+        $stmt->execute($values);
+        return $stmt->fetchAll(\PDO::FETCH_OBJ);
+    }
+
     public function paquetexpressLoads()
     {
         return $this->pdo->query(

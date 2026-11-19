@@ -190,11 +190,19 @@ $clients = $consolidations = $headers = $rows = $notes = [];
 $clientId = $consolidatedId = $from = $to = $stage = $error = '';
 $measureStages = ['cliente' => 'Cliente', 'bodega_usa' => 'Bodega USA', 'bodega_mex_entrada' => 'Bodega México entrada', 'bodega_mex_salida' => 'Bodega México salida', 'transportadora' => 'Transportadora'];
 $generated = true;
-foreach( ['salidas' => 'xlsx', 'zona_plus' => 'csv', 'medidas' => 'xlsx'] as $report => $format ) {
+foreach( ['salidas' => 'xlsx', 'zona_plus' => 'csv', 'medidas' => 'xlsx', 'observaciones' => 'xlsx'] as $report => $format ) {
     ob_start();
     require dirname(__DIR__).'/views/coverage-report/index.php';
     $html = ob_get_clean();
     verify(strpos($html, 'formato='.$format) !== false, 'El botón debe descargar el formato correspondiente al reporte.');
+    $document = new DOMDocument;
+    @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+    $xpath = new DOMXPath($document);
+    $tabId = $report === 'zona_plus' ? 'zona' : $report;
+    verify($xpath->query('//*[@id="tab-'.$tabId.'" and contains(concat(" ", normalize-space(@class), " "), " active ") and @aria-selected="true"]')->length === 1
+        && $xpath->query('//*[@id="filtros-'.$tabId.'" and contains(concat(" ", normalize-space(@class), " "), " active ")]')->length === 1,
+        'El reporte consultado debe mantener su pestaña y filtros activos.');
+    verify($xpath->query('//*[@data-target="#report-filters" and @aria-controls="report-filters"]')->length === 1, 'Debe poder ocultarse el panel de filtros.');
     if( $report === 'medidas' )
         verify(strpos($html, 'medidas_desde') !== false && strpos($html, 'medidas_hasta') !== false && strpos($html, 'Consultar medidas') !== false, 'El formulario debe permitir consultar medidas por rango.');
 }
@@ -205,6 +213,8 @@ ob_start();
 require dirname(__DIR__).'/views/coverage-report/index.php';
 $html = ob_get_clean();
 verify(strpos($html, 'Consultar medidas') === false && strpos($html, 'Consultar Zona Plus') === false && strpos($html, 'Consultar salidas') !== false, 'Solo el superadministrador debe ver los reportes restringidos; salidas sigue disponible.');
+verify(strpos($html, 'id="tab-medidas"') === false && strpos($html, 'id="tab-zona"') === false && strpos($html, 'id="tab-salidas"') !== false, 'Las pestañas restringidas deben ocultarse a otros usuarios.');
+verify(strpos($html, 'id="tab-observaciones"') !== false && strpos($html, 'Consultar observaciones') !== false, 'Los usuarios de reportes deben ver el formulario de observaciones.');
 
 $connectionClass = new ReflectionClass(\System\Core\Connection::class);
 $connection = $connectionClass->newInstanceWithoutConstructor();
@@ -260,5 +270,67 @@ foreach( ['incorrecta', ['bodega_usa']] as $invalidStage ) {
     $result = (new \Controllers\CoverageReportController)->index();
     verify(!$result['generated'] && $result['error'] === 'Selecciona una etapa válida.', 'Una etapa inválida debe rechazarse.');
 }
+extract($result);
+ob_start();
+require dirname(__DIR__).'/views/coverage-report/index.php';
+$html = ob_get_clean();
+verify(strpos($html, 'id="tab-medidas" data-toggle="tab"') !== false
+    && strpos($html, 'class="tab-pane active" id="filtros-medidas"') !== false
+    && strpos($html, 'Selecciona una etapa válida.') !== false, 'Tras un error deben permanecer visibles los filtros del reporte solicitado.');
+
+$db->exec('ALTER TABLE entradas ADD COLUMN observaciones TEXT');
+$saveObservation = $db->prepare('UPDATE entradas SET observaciones = ? WHERE id = ?');
+$saveObservation->execute([json_encode([
+    ['observacion' => "Caja dañada\nrevisar", 'nombre' => 'Operador', 'creado_at' => '2026-02-01 10:00:00'],
+    ['observacion' => '=nota', 'nombre' => 'Otro', 'creado_at' => '2026-02-02 11:00:00'],
+]), 1]);
+$saveObservation->execute([json_encode([['observacion' => 'Posterior', 'nombre' => 'Operador', 'creado_at' => '2026-01-03 10:00:00']]), 3]);
+$saveObservation->execute([json_encode([['observacion' => 'Otro cliente', 'nombre' => 'Operador', 'creado_at' => '2026-01-02 10:00:00']]), 4]);
+$saveObservation->execute([json_encode([['observacion' => 'Otro consolidado', 'nombre' => 'Operador', 'creado_at' => '2026-01-02 10:00:00']]), 5]);
+$superAdmin = false;
+$_GET = ['reporte' => 'observaciones', 'cliente' => '1'];
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 4 && $result['rows'][0] === ['C1', 'Cliente A', 'E1', '2026-01-01 00:00:00', '2026-02-01 10:00:00', 'Operador', "Caja dañada\nrevisar"], 'Sin rango deben mostrarse todas las observaciones del cliente con sus datos.');
+$_GET = ['reporte' => 'observaciones', 'consolidado' => '1', 'desde' => '2026-01-01', 'hasta' => '2026-01-02'];
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 2 && $result['rows'][1][6] === '=nota', 'El rango de entrada debe filtrar el consolidado e incluir todas las observaciones correspondientes.');
+verify(strpos(implode(' ', $result['notes']), 'ambos días incluidos') !== false, 'El reporte debe describir el rango aplicado.');
+extract($result);
+ob_start();
+require dirname(__DIR__).'/views/coverage-report/index.php';
+$html = ob_get_clean();
+verify(strpos($html, 'class="tab-pane active" id="filtros-observaciones"') !== false && strpos($html, 'formato=xlsx') !== false && strpos($html, 'Caja dañada') !== false, 'La vista debe mostrar los resultados y su descarga Excel.');
+verify(strpos($html, 'white-space: pre-wrap;') !== false && strpos($html, "Caja dañada\nrevisar") !== false, 'La vista debe conservar los saltos de línea de las observaciones.');
+$_GET['formato'] = 'xlsx';
+ob_start();
+(new \Controllers\CoverageReportController)->index();
+$observationsXlsx = ob_get_clean();
+$observationFile = tempnam(sys_get_temp_dir(), 'observaciones_test_');
+if( $observationFile === false )
+    throw new RuntimeException('No se pudo crear el archivo temporal de prueba.');
+try {
+    file_put_contents($observationFile, $observationsXlsx);
+    $zip = new ZipArchive;
+    verify($zip->open($observationFile) === true, 'La descarga de observaciones debe ser un Excel válido.');
+    $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+    verify(strpos($sheet, 'Caja dañada') !== false && strpos($sheet, '=nota') !== false && strpos($sheet, '<f>') === false && strpos($sheet, 'Posterior') === false, 'El Excel debe conservar el texto, evitar fórmulas y respetar el rango.');
+} finally {
+    unlink($observationFile);
+}
+unset($_GET['formato']);
+$_GET['hasta'] = '';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && $result['error'] !== '', 'Un rango parcial debe rechazarse.');
+$_GET['hasta'] = '2025-12-31';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && $result['error'] !== '', 'Un rango invertido debe rechazarse.');
+$_GET['cliente'] = '1';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && strpos($result['error'], 'no ambos') !== false, 'No se deben aceptar cliente y consolidado al mismo tiempo.');
+$saveObservation->execute(['{invalid', 2]);
+$_GET = ['reporte' => 'observaciones', 'consolidado' => '1'];
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 3 && strpos(implode(' ', $result['notes']), '1 entradas con observaciones') !== false, 'Los datos ilegibles deben señalarse sin ocultar las observaciones válidas.');
 
 echo "Pruebas de reportes correctas.\n";
