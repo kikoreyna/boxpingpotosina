@@ -17,6 +17,7 @@ foreach( [
     [['url' => ''], 'DashboardController', 'index', [], []],
     [['url' => 'consolidados/mostrar/123', 'cliente' => '4'], 'ConsolidatedController', 'show', ['123'], ['cliente' => '4']],
     [['url' => 'consolidados', 'pagina' => '2'], 'ConsolidatedController', 'index', [], ['pagina' => '2']],
+    [['url' => 'consulta-cobertura', 'postal' => '01000'], 'CoverageLookupController', 'index', [], ['postal' => '01000']],
 ] as [$query, $controller, $method, $arguments, $remaining] )
 {
     $_GET = $query;

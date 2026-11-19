@@ -38,6 +38,9 @@
       <li class="nav-item">
         <a href="<?= url('reportes-cobertura') ?>" class="nav-link">Reportes</a>
       </li>
+      <li class="nav-item">
+        <a href="<?= url('consulta-cobertura') ?>" class="nav-link">Consultar cobertura</a>
+      </li>
       <?php if( is_super_admin() ): ?>
       <li class="nav-item">
         <a href="<?= url('coberturas-transportadoras') ?>" class="nav-link">Coberturas</a>

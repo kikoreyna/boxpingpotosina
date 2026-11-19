@@ -15,6 +15,7 @@ return [
     'LogController'          => 'LogLayer',
     'TransportController'    => 'TransportLayer',
     'TransportCoverageController' => 'TransportCoverageLayer',
+    'CoverageLookupController' => 'CoverageLookupLayer',
     'CoverageReportController' => 'CoverageReportLayer',
     'RepackageController'    => 'RepackageLayer',
     'RepackagedController'   => 'RepackagedLayer',
