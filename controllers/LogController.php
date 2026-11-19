@@ -8,12 +8,13 @@ class LogController extends Controller {
 
     public function index()
     {
+        $today = date('Y-m-d');
         $filters = [
             'table'   => $this->get('tabla'),
             'action'  => $this->get('accion'),
             'user_id' => $this->get('usuario'),
-            'from'    => $this->validDate($this->get('desde')),
-            'to'      => $this->validDate($this->get('hasta')),
+            'from'    => $this->validDate($this->get('desde') ?? $today),
+            'to'      => $this->validDate($this->get('hasta') ?? $today),
             'q'       => $this->get('buscar'),
         ];
 
