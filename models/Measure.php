@@ -6,6 +6,29 @@ class Measure extends Model
 {
     protected $table = 'entrada_medidas';
     protected $timestamps = true;
+    private const CLIENT_PORTAL_STAGES = ['bodega_usa', 'bodega_mex_entrada', 'bodega_mex_salida'];
+
+    public function forClientPortalEntry($entryId, $clientId, array $stages)
+    {
+        if( !$stages )
+            return [];
+        foreach( $stages as $stage )
+            if( !is_string($stage) || !in_array($stage, self::CLIENT_PORTAL_STAGES, true) )
+                throw new \InvalidArgumentException('La etapa de medidas solicitada no es válida.');
+        $stages = array_values(array_unique($stages));
+
+        $placeholders = implode(',', array_fill(0, count($stages), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT m.etapa, m.peso, m.medida_peso, m.ancho, m.altura, m.profundidad,
+                    m.medida_volumen, m.updated_at
+             FROM {$this->table} m
+             INNER JOIN entradas e ON e.id = m.entrada_id
+             WHERE e.id = ? AND e.cliente_id = ? AND m.etapa IN ({$placeholders})
+             ORDER BY m.id"
+        );
+        $stmt->execute(array_merge([$entryId, $clientId], $stages));
+        return $stmt->fetchAll(\PDO::FETCH_OBJ);
+    }
 
     public function withRelations($value, $column = 'id')
     {

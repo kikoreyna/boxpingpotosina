@@ -77,5 +77,38 @@ $place = function($p, $e) use ($h) {
     </div>
 </div>
 
+<?php if( $portalMeasureStages ): ?>
+<div class="card mb-3">
+    <div class="card-header">Peso y medidas de bodegas</div>
+    <?php if( $portalMeasures ): ?>
+    <div class="table-responsive">
+        <table class="table table-sm table-bordered small mb-0">
+            <thead>
+                <tr><th>Etapa</th><th>Peso</th><th>Ancho × altura × profundidad</th><th>Actualizado</th></tr>
+            </thead>
+            <tbody>
+            <?php foreach($portalMeasures as $measure): ?>
+                <?php
+                $dimensions = array_filter(
+                    [$measure->ancho, $measure->altura, $measure->profundidad],
+                    function($value) { return $value !== null && (float) $value > 0; }
+                );
+                ?>
+                <tr>
+                    <td><?= $h($portalMeasureLabels[$measure->etapa] ?? $measure->etapa) ?></td>
+                    <td><?= $measure->peso !== null && (float) $measure->peso > 0 ? $h($measure->peso.' '.$measure->medida_peso) : '' ?></td>
+                    <td><?= $dimensions ? $h(implode(' × ', $dimensions).' '.$measure->medida_volumen) : '' ?></td>
+                    <td><?= $h($measure->updated_at) ?></td>
+                </tr>
+            <?php endforeach ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+    <div class="card-body small text-muted">Aún no hay medidas registradas en las bodegas habilitadas.</div>
+    <?php endif ?>
+</div>
+<?php endif ?>
+
 <?php $template->stop() ?>
 <?php $template->expand('layouts/main') ?>

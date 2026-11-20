@@ -78,8 +78,15 @@ class ClientController extends Controller {
         $model = new Client;
         if( !$client = $model->find($id) ) 
             return redirect('clientes');
-        
-        $msg = $model->update($this->request->all(), $id)
+
+        try {
+            $post = array_merge($this->request->all(), Client::portalMeasurePermissionData($this->request->all()));
+        } catch( \InvalidArgumentException $exception ) {
+            $this->message(['danger', $exception->getMessage()]);
+            return back();
+        }
+
+        $msg = $model->update($post, $id)
             ? ['success', 'Cliente actualizado']
             : ['danger', 'Error al actualizar cliente'];
         

@@ -3,6 +3,7 @@
 use System\Core\Controller;
 
 use Models\Entry;
+use Models\Measure;
 
 // Portal de solo lectura para el rol cliente. Nunca consulta ni muestra observaciones.
 class ClientPortalController extends Controller {
@@ -85,6 +86,7 @@ class ClientPortalController extends Controller {
                 r.ciudad AS remitente_ciudad, r.estado AS remitente_estado, r.pais AS remitente_pais,
                 a.nombre AS destinatario_nombre, a.telefono AS destinatario_telefono, a.direccion AS destinatario_direccion,
                 a.ciudad AS destinatario_ciudad, a.estado AS destinatario_estado, a.pais AS destinatario_pais,
+                cl.ver_medidas_bodega_usa, cl.ver_medidas_bodega_mex,
                 wo.rastreo, wo.status, wo.confirmacion, wo.cobertura,
                 wo.direccion AS salida_direccion, wo.postal AS salida_postal, wo.ciudad AS salida_ciudad,
                 wo.estado AS salida_estado, wo.pais AS salida_pais, t.nombre AS transportadora
@@ -94,12 +96,26 @@ class ClientPortalController extends Controller {
              LEFT JOIN entrada_destinatario a ON a.entrada_id = e.id
              LEFT JOIN salidas wo ON wo.entrada_id = e.id
              LEFT JOIN transportadoras t ON t.id = wo.transportadora_id
+             LEFT JOIN clientes cl ON cl.id = e.cliente_id
              WHERE e.id = {$id} AND e.cliente_id = {$client_id} LIMIT 1", true);
         if( ! $rows )
             return redirect('cliente');
 
         $entry = array_pop($rows);
-        return view('portal/entry', compact('entry'));
+        $portalMeasureStages = [];
+        if( (int) $entry->ver_medidas_bodega_usa === 1 )
+            $portalMeasureStages[] = 'bodega_usa';
+        if( (int) $entry->ver_medidas_bodega_mex === 1 )
+            $portalMeasureStages = array_merge($portalMeasureStages, ['bodega_mex_entrada', 'bodega_mex_salida']);
+        $portalMeasures = $portalMeasureStages
+            ? (new Measure)->forClientPortalEntry($entry->id, $client_id, $portalMeasureStages)
+            : [];
+        $portalMeasureLabels = [
+            'bodega_usa' => 'Bodega USA',
+            'bodega_mex_entrada' => 'Bodega México (entrada)',
+            'bodega_mex_salida' => 'Bodega México (salida)',
+        ];
+        return view('portal/entry', compact('entry', 'portalMeasures', 'portalMeasureStages', 'portalMeasureLabels'));
     }
 
     private function clientId()

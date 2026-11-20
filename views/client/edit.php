@@ -62,6 +62,18 @@
                 <label for="">Notas</label>
                 <textarea name="notas" rows="5" class="form-control"><?= $cliente->notas ?></textarea>
             </div>
+            <fieldset class="border rounded p-3 mb-3">
+                <legend class="h6 px-1">Medidas visibles en el portal del cliente</legend>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="ver_medidas_bodega_usa" name="ver_medidas_bodega_usa" value="1" <?= !empty($cliente->ver_medidas_bodega_usa) ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="ver_medidas_bodega_usa">Mostrar peso y medidas de Bodega USA</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="ver_medidas_bodega_mex" name="ver_medidas_bodega_mex" value="1" <?= !empty($cliente->ver_medidas_bodega_mex) ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="ver_medidas_bodega_mex">Mostrar peso y medidas de Bodega México (entrada y salida)</label>
+                </div>
+                <small class="form-text text-muted">Las opciones desmarcadas ocultan estas medidas a los usuarios del portal de este cliente.</small>
+            </fieldset>
             <button class="btn btn-warning" type="submit">Actualizar cliente</button>
             <a href="<?= url('clientes/mostrar/'.$cliente->id) ?>" class="btn btn-secondary">Regresar</a>
         </form>

@@ -7,6 +7,19 @@ class Client extends Model
 {
     protected $table = 'clientes';
     protected $timestamps = true;
+
+    public static function portalMeasurePermissionData(array $post)
+    {
+        $permissions = [];
+        foreach( ['bodega_usa', 'bodega_mex'] as $location )
+        {
+            $field = 'ver_medidas_'.$location;
+            if( array_key_exists($field, $post) && $post[$field] !== '1' && $post[$field] !== 1 )
+                throw new \InvalidArgumentException('La configuración de medidas del portal no es válida.');
+            $permissions[$field] = isset($post[$field]) ? 1 : 0;
+        }
+        return $permissions;
+    }
     
     public function allWithRelations()
     {
