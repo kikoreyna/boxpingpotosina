@@ -27,6 +27,9 @@
                 <td><?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?></td>
             </tr>
             <tr>
+                <td>C.P. <?= htmlspecialchars((string) $wayout->aliado_domicilio_postal) ?></td>
+            </tr>
+            <tr>
                 <td><?= htmlspecialchars((string) $wayout->aliado_domicilio_ciudad) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_estado) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_pais) ?></td>
             </tr>
 

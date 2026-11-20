@@ -33,6 +33,7 @@ $(function () {
         const selected = $('#ally_id option:selected')[0]
         const details = selected && selected.value ? selected.dataset : {}
         $('#ally_address').val(details.address || '')
+        $('#ally_postal').val(details.postal || '')
         $('#ally_city').val(details.city || '')
         $('#ally_state').val(details.state || '')
         $('#ally_country').val(details.country || '')

@@ -373,7 +373,7 @@
                             <tr>
                                 <td class="bg-light text-secondary">Domicilio aliado</td>
                                 <td>
-                                    <span class="d-block"><?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?></span>
+                                    <span class="d-block"><?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?>, C.P. <?= htmlspecialchars((string) $wayout->aliado_domicilio_postal) ?></span>
                                     <span class="d-block"><?= htmlspecialchars((string) $wayout->aliado_domicilio_ciudad) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_estado) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_pais) ?></span>
                                 </td>
                             </tr>

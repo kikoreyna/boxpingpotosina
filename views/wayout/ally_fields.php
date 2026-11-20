@@ -14,6 +14,7 @@
             <option value="<?= (int) $ally->id ?>" <?= $selected ?>
                     data-name="<?= htmlspecialchars($ally->nombre, ENT_QUOTES, 'UTF-8') ?>"
                     data-address="<?= htmlspecialchars($ally->direccion, ENT_QUOTES, 'UTF-8') ?>"
+                    data-postal="<?= htmlspecialchars((string) $ally->postal, ENT_QUOTES, 'UTF-8') ?>"
                     data-city="<?= htmlspecialchars($ally->ciudad, ENT_QUOTES, 'UTF-8') ?>"
                     data-state="<?= htmlspecialchars($ally->estado, ENT_QUOTES, 'UTF-8') ?>"
                     data-country="<?= htmlspecialchars($ally->pais, ENT_QUOTES, 'UTF-8') ?>">
@@ -29,6 +30,10 @@
         <div class="col-sm-12 form-group">
             <label for="ally_address">Dirección</label>
             <input id="ally_address" type="text" class="form-control" readonly>
+        </div>
+        <div class="col-sm form-group">
+            <label for="ally_postal">Código postal</label>
+            <input id="ally_postal" type="text" class="form-control" readonly>
         </div>
         <div class="col-sm form-group">
             <label for="ally_city">Ciudad</label>

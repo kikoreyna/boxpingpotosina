@@ -53,7 +53,7 @@
 
                                     <?php elseif( $wayout->cobertura === 'domicilio_aliado' ): ?>
                                     <p class="m-0">
-                                        <?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?>
+                                        <?= htmlspecialchars((string) $wayout->aliado_domicilio_direccion) ?>, C.P. <?= htmlspecialchars((string) $wayout->aliado_domicilio_postal) ?>
                                         <span class="d-block small"><?= htmlspecialchars((string) $wayout->aliado_domicilio_ciudad) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_estado) ?>, <?= htmlspecialchars((string) $wayout->aliado_domicilio_pais) ?></span>
                                     </p>
                                     <small class="text-info">Domicilio Aliado (O)</small>
