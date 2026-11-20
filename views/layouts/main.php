@@ -11,6 +11,10 @@
 </head>
 <body class="bg-light mb-3">
     <?php $template->insert('layouts/navbar') ?>
+    <?php if( session_has('user') && session_get('user', 'type') === 'documentador' ): ?>
+    <?php $documenterTasks = (new \Models\Task)->withRelations(['user_id' => session_get('user', 'id'), 'status' => 'pendiente']) ?>
+    <?php $template->insert('partials/documenter_pending_tasks', ['tasks' => $documenterTasks]) ?>
+    <?php endif ?>
     
     <div class="container-fluid">
         <?= $template->space('content') ?>
