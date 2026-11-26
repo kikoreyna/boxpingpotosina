@@ -34,8 +34,8 @@
                 <p class="small text-muted mb-2">Rastreo, cobertura, dirección de ocurre o aliado y transportadora.</p>
                 <form action="<?= url('reportes-cobertura') ?>" method="get">
                     <input type="hidden" name="reporte" value="salidas">
-                    <div class="form-row">
-                    <div class="form-group col-md-6 col-xl-4">
+                    <div class="form-row align-items-end">
+                    <div class="form-group col-12 col-sm-8 col-lg-4 col-xl-3">
                         <label for="salidas_consolidado" class="small mb-1">Consolidado</label>
                         <select id="salidas_consolidado" name="consolidado" class="form-control form-control-sm" required>
                             <option value="">Selecciona un consolidado</option>
@@ -52,8 +52,8 @@
                 <p class="small text-muted mb-2">Consulta las observaciones de las entradas por cliente o consolidado.</p>
                 <form action="<?= url('reportes-cobertura') ?>" method="get">
                     <input type="hidden" name="reporte" value="observaciones">
-                    <div class="form-row">
-                    <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-row align-items-end">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="observaciones_cliente" class="small mb-1">Cliente</label>
                         <select id="observaciones_cliente" name="cliente" class="form-control form-control-sm">
                             <option value="">Sin seleccionar</option>
@@ -62,7 +62,7 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="observaciones_consolidado" class="small mb-1">O consolidado</label>
                         <select id="observaciones_consolidado" name="consolidado" class="form-control form-control-sm">
                             <option value="">Sin seleccionar</option>
@@ -71,11 +71,11 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-sm-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="observaciones_desde" class="small mb-1">Fecha de entrada desde</label>
                         <input id="observaciones_desde" name="desde" type="date" class="form-control form-control-sm" value="<?= $report === 'observaciones' ? htmlspecialchars($from) : '' ?>">
                     </div>
-                    <div class="form-group col-sm-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="observaciones_hasta" class="small mb-1">Fecha de entrada hasta</label>
                         <input id="observaciones_hasta" name="hasta" type="date" class="form-control form-control-sm" value="<?= $report === 'observaciones' ? htmlspecialchars($to) : '' ?>">
                     </div>
@@ -88,8 +88,8 @@
                 <p class="small text-muted mb-2">Consulta las guías recibidas en Bodega MEX, por bodega, cliente y fecha de recepción.</p>
                 <form action="<?= url('reportes-cobertura') ?>" method="get">
                     <input type="hidden" name="reporte" value="entradas_mex">
-                    <div class="form-row">
-                        <div class="form-group col-md-4">
+                    <div class="form-row align-items-end">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="entradas_mex_bodega" class="small mb-1">Bodega MEX</label>
                             <select id="entradas_mex_bodega" name="bodega" class="form-control form-control-sm" required>
                                 <option value="">Selecciona una bodega</option>
@@ -98,7 +98,7 @@
                                 <?php endforeach ?>
                             </select>
                         </div>
-                        <div class="form-group col-md-4">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="entradas_mex_cliente" class="small mb-1">Cliente</label>
                             <select id="entradas_mex_cliente" name="cliente" class="form-control form-control-sm">
                                 <option value="">Todos los clientes</option>
@@ -107,11 +107,11 @@
                                 <?php endforeach ?>
                             </select>
                         </div>
-                        <div class="form-group col-sm-6 col-md-4">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="entradas_mex_desde" class="small mb-1">Fecha de entrada desde</label>
                             <input id="entradas_mex_desde" name="desde" type="date" class="form-control form-control-sm" value="<?= $report === 'entradas_mex' ? htmlspecialchars($from) : '' ?>" required>
                         </div>
-                        <div class="form-group col-sm-6 col-md-4">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="entradas_mex_hasta" class="small mb-1">Fecha de entrada hasta</label>
                             <input id="entradas_mex_hasta" name="hasta" type="date" class="form-control form-control-sm" value="<?= $report === 'entradas_mex' ? htmlspecialchars($to) : '' ?>" required>
                         </div>
@@ -125,8 +125,8 @@
                 <p class="small text-muted mb-2">Selecciona un cliente o un consolidado. Se revisa el CP del destinatario para domicilio y el del aliado para domicilio aliado; ocurre no se incluye.</p>
                 <form action="<?= url('reportes-cobertura') ?>" method="get">
                     <input type="hidden" name="reporte" value="zona_plus">
-                    <div class="form-row">
-                    <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-row align-items-end">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="zona_cliente" class="small mb-1">Cliente</label>
                         <select id="zona_cliente" name="cliente" class="form-control form-control-sm">
                             <option value="">Sin seleccionar</option>
@@ -135,7 +135,7 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="zona_consolidado" class="small mb-1">O consolidado</label>
                         <select id="zona_consolidado" name="consolidado" class="form-control form-control-sm">
                             <option value="">Sin seleccionar</option>
@@ -144,11 +144,11 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-sm-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="zona_desde" class="small mb-1">Fecha de entrada desde</label>
                         <input id="zona_desde" name="desde" type="date" class="form-control form-control-sm" value="<?= $report === 'zona_plus' ? htmlspecialchars($from) : '' ?>">
                     </div>
-                    <div class="form-group col-sm-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="zona_hasta" class="small mb-1">Fecha de entrada hasta</label>
                         <input id="zona_hasta" name="hasta" type="date" class="form-control form-control-sm" value="<?= $report === 'zona_plus' ? htmlspecialchars($to) : '' ?>">
                     </div>
@@ -161,8 +161,8 @@
                 <p class="small text-muted mb-2">Selecciona un cliente o un consolidado y el rango de fechas de creación de las entradas.</p>
                 <form action="<?= url('reportes-cobertura') ?>" method="get">
                     <input type="hidden" name="reporte" value="medidas">
-                    <div class="form-row">
-                    <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-row align-items-end">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="medidas_cliente" class="small mb-1">Cliente</label>
                         <select id="medidas_cliente" name="cliente" class="form-control form-control-sm">
                             <option value="">Sin seleccionar</option>
@@ -171,7 +171,7 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-group col-12 col-sm-6 col-lg-3">
                         <label for="medidas_consolidado" class="small mb-1">O consolidado</label>
                         <select id="medidas_consolidado" name="consolidado" class="form-control form-control-sm">
                             <option value="">Sin seleccionar</option>
@@ -180,7 +180,7 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-4 col-xl-2">
+                    <div class="form-group col-12 col-sm-6 col-lg-2">
                         <label for="medidas_etapa" class="small mb-1">Etapa</label>
                         <select id="medidas_etapa" name="etapa" class="form-control form-control-sm">
                             <option value="">Todas las etapas</option>
@@ -189,11 +189,11 @@
                             <?php endforeach ?>
                         </select>
                     </div>
-                    <div class="form-group col-sm-6 col-md-4 col-xl-2">
+                    <div class="form-group col-12 col-sm-6 col-lg-2">
                         <label for="medidas_desde" class="small mb-1">Fecha de entrada desde</label>
                         <input id="medidas_desde" name="desde" type="date" class="form-control form-control-sm" value="<?= $report === 'medidas' ? htmlspecialchars($from) : '' ?>" required>
                     </div>
-                    <div class="form-group col-sm-6 col-md-4 col-xl-2">
+                    <div class="form-group col-12 col-sm-6 col-lg-2">
                         <label for="medidas_hasta" class="small mb-1">Fecha de entrada hasta</label>
                         <input id="medidas_hasta" name="hasta" type="date" class="form-control form-control-sm" value="<?= $report === 'medidas' ? htmlspecialchars($to) : '' ?>" required>
                     </div>
@@ -207,8 +207,8 @@
                 <p class="small text-muted mb-2">Selecciona un cliente o un consolidado. El rango de fechas de creación de entrada es obligatorio por cliente y opcional por consolidado.</p>
                 <form action="<?= url('reportes-cobertura') ?>" method="get">
                     <input type="hidden" name="reporte" value="complementario">
-                    <div class="form-row">
-                        <div class="form-group col-md-6 col-xl-3">
+                    <div class="form-row align-items-end">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="complementario_cliente" class="small mb-1">Cliente</label>
                             <select id="complementario_cliente" name="cliente" class="form-control form-control-sm">
                                 <option value="">Sin seleccionar</option>
@@ -217,7 +217,7 @@
                                 <?php endforeach ?>
                             </select>
                         </div>
-                        <div class="form-group col-md-6 col-xl-3">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="complementario_consolidado" class="small mb-1">O consolidado</label>
                             <select id="complementario_consolidado" name="consolidado" class="form-control form-control-sm">
                                 <option value="">Sin seleccionar</option>
@@ -226,11 +226,11 @@
                                 <?php endforeach ?>
                             </select>
                         </div>
-                        <div class="form-group col-sm-6 col-xl-3">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="complementario_desde" class="small mb-1">Fecha de entrada desde</label>
                             <input id="complementario_desde" name="desde" type="date" class="form-control form-control-sm" value="<?= $report === 'complementario' ? htmlspecialchars($from) : '' ?>">
                         </div>
-                        <div class="form-group col-sm-6 col-xl-3">
+                        <div class="form-group col-12 col-sm-6 col-lg-3">
                             <label for="complementario_hasta" class="small mb-1">Fecha de entrada hasta</label>
                             <input id="complementario_hasta" name="hasta" type="date" class="form-control form-control-sm" value="<?= $report === 'complementario' ? htmlspecialchars($to) : '' ?>">
                         </div>
