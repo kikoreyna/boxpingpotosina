@@ -14,6 +14,41 @@ class CoverageReport extends Model
         return $this->pdo->query('SELECT c.id, c.numero, cl.nombre AS cliente FROM consolidados c LEFT JOIN clientes cl ON cl.id = c.cliente_id ORDER BY c.id DESC')->fetchAll(\PDO::FETCH_OBJ);
     }
 
+    public function mexWarehouseEntries($depotId, $from, $to, $clientId = null)
+    {
+        if( !is_int($depotId) || $depotId < 1 )
+            throw new \InvalidArgumentException('Selecciona una bodega MEX válida.');
+        if( $clientId !== null && (!is_int($clientId) || $clientId < 1) )
+            throw new \InvalidArgumentException('Selecciona un cliente válido.');
+        if( $error = self::dateRangeError($from, $to) )
+            throw new \InvalidArgumentException($error);
+
+        $clientFilter = '';
+        $values = [$depotId];
+        if( $clientId !== null )
+        {
+            $clientFilter = ' AND (e.cliente_id = ? OR c.cliente_id = ?)';
+            $values[] = $clientId;
+            $values[] = $clientId;
+        }
+        $values[] = $from.' 00:00:00';
+        $values[] = $to.' 23:59:59';
+        $stmt = $this->pdo->prepare(
+            "SELECT e.numero AS entrada, e.recibido_at AS fecha_entrada,
+                    b.nombre AS bodega, c.numero AS consolidado, COALESCE(cl.nombre, cc.nombre) AS cliente
+             FROM entradas e
+             INNER JOIN bodegas_mex b ON b.id = e.bodega_mex_id AND b.deleted_at IS NULL
+             LEFT JOIN consolidados c ON c.id = e.consolidado_id
+             LEFT JOIN clientes cl ON cl.id = e.cliente_id
+             LEFT JOIN clientes cc ON cc.id = c.cliente_id
+             WHERE e.bodega_mex_id = ? AND e.en_bodega_mex_by IS NOT NULL
+                   {$clientFilter} AND e.recibido_at >= ? AND e.recibido_at <= ?
+             ORDER BY e.recibido_at, e.id"
+        );
+        $stmt->execute($values);
+        return $stmt->fetchAll(\PDO::FETCH_OBJ);
+    }
+
     public function filterName($type, $id)
     {
         $table = $type === 'cliente' ? 'clientes' : 'consolidados';
@@ -72,13 +107,26 @@ class CoverageReport extends Model
         return $stmt->fetchAll(\PDO::FETCH_OBJ);
     }
 
-    public function measures($type, $id, $from, $to)
+    private function measureDateFilter($type, $id, $from, $to, $optionalConsolidatedDates)
     {
         if( !in_array($type, ['cliente', 'consolidado'], true) )
             throw new \InvalidArgumentException('El tipo de filtro no es válido.');
-        if( $error = self::dateRangeError($from, $to) )
-            throw new \InvalidArgumentException($error);
+        $values = [$id];
+        $dates = '';
+        if( !$optionalConsolidatedDates || $type === 'cliente' || $from !== '' || $to !== '' )
+        {
+            if( $error = self::dateRangeError($from, $to) )
+                throw new \InvalidArgumentException($error);
+            $dates = ' AND e.created_at >= ? AND e.created_at <= ?';
+            $values[] = $from.' 00:00:00';
+            $values[] = $to.' 23:59:59';
+        }
+        return [$dates, $values];
+    }
 
+    public function measures($type, $id, $from, $to, $optionalConsolidatedDates = false)
+    {
+        [$dates, $values] = $this->measureDateFilter($type, $id, $from, $to, $optionalConsolidatedDates);
         $column = $type === 'cliente' ? 'e.cliente_id' : 'e.consolidado_id';
         $stmt = $this->pdo->prepare(
             "SELECT e.id AS entrada_id, e.numero AS entrada, e.created_at AS fecha_entrada,
@@ -88,10 +136,38 @@ class CoverageReport extends Model
              LEFT JOIN consolidados c ON c.id = e.consolidado_id
              LEFT JOIN clientes cl ON cl.id = e.cliente_id
              LEFT JOIN entrada_medidas m ON m.entrada_id = e.id
-             WHERE {$column} = ? AND e.created_at >= ? AND e.created_at <= ?
+             WHERE {$column} = ? {$dates}
              ORDER BY e.id, m.id"
         );
-        $stmt->execute([$id, $from.' 00:00:00', $to.' 23:59:59']);
+        $stmt->execute($values);
+        return $stmt->fetchAll(\PDO::FETCH_OBJ);
+    }
+
+    public function complementaryEntries($type, $id, $from, $to)
+    {
+        [$dates, $values] = $this->measureDateFilter($type, $id, $from, $to, true);
+        $column = $type === 'cliente' ? 'e.cliente_id' : 'e.consolidado_id';
+        $stmt = $this->pdo->prepare(
+            "SELECT e.id AS entrada_id, e.numero AS entrada, e.created_at AS fecha_entrada,
+                    c.numero AS consolidado, cl.nombre AS cliente,
+                    d.id AS destinatario_id, d.nombre AS destinatario_nombre, d.telefono AS destinatario_telefono,
+                    d.direccion AS destinatario_direccion, d.postal AS destinatario_postal,
+                    d.referencias AS destinatario_referencias, d.ciudad AS destinatario_ciudad,
+                    d.estado AS destinatario_estado, d.pais AS destinatario_pais, d.verificacion_at,
+                    s.id AS salida_id, s.rastreo, s.cobertura, s.direccion, s.postal, s.ciudad, s.estado, s.pais,
+                    t.nombre AS transportadora, a.nombre AS aliado, a.direccion AS aliado_direccion,
+                    a.postal AS aliado_postal, a.ciudad AS aliado_ciudad, a.estado AS aliado_estado, a.pais AS aliado_pais
+             FROM entradas e
+             LEFT JOIN consolidados c ON c.id = e.consolidado_id
+             LEFT JOIN clientes cl ON cl.id = e.cliente_id
+             LEFT JOIN entrada_destinatario d ON d.id = (SELECT MAX(d2.id) FROM entrada_destinatario d2 WHERE d2.entrada_id = e.id)
+             LEFT JOIN salidas s ON s.entrada_id = e.id
+             LEFT JOIN transportadoras t ON t.id = s.transportadora_id
+             LEFT JOIN aliados_domicilio a ON a.id = s.aliado_domicilio_id
+             WHERE {$column} = ? {$dates}
+             ORDER BY e.id, s.id"
+        );
+        $stmt->execute($values);
         return $stmt->fetchAll(\PDO::FETCH_OBJ);
     }
 

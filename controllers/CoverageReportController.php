@@ -1,6 +1,7 @@
 <?php namespace Controllers;
 
 use Models\CoverageReport;
+use Models\Depot;
 use System\Core\Controller;
 
 class CoverageReportController extends Controller
@@ -16,6 +17,14 @@ class CoverageReportController extends Controller
     public function index()
     {
         $model = new CoverageReport;
+        $depots = (new Depot)->availables('ASC');
+        $depotNames = [];
+        foreach( $depots as $depot )
+            $depotNames[(int) $depot->id] = $depot->nombre;
+        $clients = $model->clients();
+        $clientNames = [];
+        foreach( $clients as $client )
+            $clientNames[(int) $client->id] = $client->nombre;
         $params = $this->request->all('get');
         $report = $params['reporte'] ?? '';
         $clientId = $params['cliente'] ?? '';
@@ -23,7 +32,10 @@ class CoverageReportController extends Controller
         $format = $params['formato'] ?? '';
         $from = $params['desde'] ?? '';
         $to = $params['hasta'] ?? '';
+        $depotId = $params['bodega'] ?? '';
         $stage = $params['etapa'] ?? '';
+        $weightStages = $params['prioridad_peso'] ?? array_keys(self::MEASURE_STAGES);
+        $dimensionStages = $params['prioridad_dimensiones'] ?? array_keys(self::MEASURE_STAGES);
         $error = '';
         $headers = [];
         $rows = [];
@@ -32,50 +44,82 @@ class CoverageReportController extends Controller
 
         if( $report !== '' )
         {
-            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus', 'medidas', 'observaciones'], true)
+            if( !is_string($report) || !in_array($report, ['salidas', 'zona_plus', 'medidas', 'observaciones', 'complementario', 'entradas_mex'], true)
                 || !is_string($clientId) || !is_string($consolidatedId) || !is_string($format) || !is_string($from) || !is_string($to)
                 || !in_array($format, ['', 'csv', 'xlsx'], true)
-                || ($format === 'xlsx' && !in_array($report, ['salidas', 'medidas', 'observaciones'], true)) )
+                || ($format === 'xlsx' && !in_array($report, ['salidas', 'medidas', 'observaciones', 'complementario', 'entradas_mex'], true)) )
                 $error = 'Los parámetros del reporte no son válidos.';
             elseif( in_array($report, ['zona_plus', 'medidas'], true) && !is_super_admin() )
                 $error = 'No tienes permiso para consultar este reporte.';
             elseif( $report === 'medidas' && (!is_string($stage) || ($stage !== '' && !array_key_exists($stage, self::MEASURE_STAGES))) )
                 $error = 'Selecciona una etapa válida.';
-            elseif( ($clientId === '') === ($consolidatedId === '') || ($report === 'salidas' && $clientId !== '') )
+            elseif( $report === 'complementario' && (!$this->validPriorities($weightStages) || !$this->validPriorities($dimensionStages)) )
+                $error = 'Selecciona al menos una etapa válida para peso y dimensiones, sin repetir etapas en cada lista.';
+            elseif( $report === 'entradas_mex' && (!is_string($depotId) || !ctype_digit($depotId) || (int) $depotId < 1 || !array_key_exists((int) $depotId, $depotNames)) )
+                $error = 'Selecciona una bodega MEX válida.';
+            elseif( $report === 'entradas_mex' && $clientId !== '' && (!ctype_digit($clientId) || (int) $clientId < 1 || !array_key_exists((int) $clientId, $clientNames)) )
+                $error = 'Selecciona un cliente válido.';
+            elseif( $report !== 'entradas_mex' && (($clientId === '') === ($consolidatedId === '') || ($report === 'salidas' && $clientId !== '')) )
                 $error = $report === 'salidas' ? 'Selecciona un consolidado.' : 'Selecciona un cliente o un consolidado, no ambos.';
-            elseif( (($report === 'observaciones' && ($from !== '' || $to !== ''))
-                || ($report !== 'observaciones' && ($clientId !== '' || $report === 'medidas')))
+            elseif( ($report === 'entradas_mex'
+                    || (in_array($report, ['observaciones', 'complementario'], true)
+                    && ($from !== '' || $to !== '' || ($report === 'complementario' && $clientId !== '')))
+                    || (!in_array($report, ['observaciones', 'complementario'], true) && ($clientId !== '' || $report === 'medidas')))
                 && ($dateError = CoverageReport::dateRangeError($from, $to)) )
                 $error = $dateError;
             else
             {
-                $type = $clientId !== '' ? 'cliente' : 'consolidado';
-                $id = $clientId !== '' ? $clientId : $consolidatedId;
-                $filterName = ctype_digit($id) && (int) $id > 0 ? $model->filterName($type, (int) $id) : false;
-                if( $filterName === false )
-                    $error = 'La selección de cliente o consolidado no es válida.';
+                if( $report === 'entradas_mex' )
+                {
+                    [$headers, $rows] = $this->mexWarehouseEntriesReport(
+                        $model->mexWarehouseEntries((int) $depotId, $from, $to, $clientId === '' ? null : (int) $clientId)
+                    );
+                    $notes = [
+                        'Bodega MEX: '.$depotNames[(int) $depotId],
+                        'Fecha de recepción registrada: '.$from.' a '.$to.' (ambos días incluidos).',
+                    ];
+                    if( $clientId !== '' )
+                        array_unshift($notes, 'Cliente: '.$clientNames[(int) $clientId]);
+                    $generated = true;
+                }
                 else
                 {
-                    if( $report === 'zona_plus' && !$model->paquetexpressLoads() )
-                        $error = 'No hay cobertura de Paquetexpress cargada. Carga el archivo antes de consultar Zona Plus.';
+                    $type = $clientId !== '' ? 'cliente' : 'consolidado';
+                    $id = $clientId !== '' ? $clientId : $consolidatedId;
+                    $filterName = ctype_digit($id) && (int) $id > 0 ? $model->filterName($type, (int) $id) : false;
+                    if( $filterName === false )
+                        $error = 'La selección de cliente o consolidado no es válida.';
                     else
                     {
-                        if( $report === 'medidas' )
-                            [$headers, $rows, $notes] = $this->measuresReport($model->measures($type, (int) $id, $from, $to), $stage);
-                        elseif( $report === 'observaciones' )
-                            [$headers, $rows, $notes] = $this->observationsReport($model->observations($type, (int) $id, $from, $to));
+                        if( $report === 'zona_plus' && !$model->paquetexpressLoads() )
+                            $error = 'No hay cobertura de Paquetexpress cargada. Carga el archivo antes de consultar Zona Plus.';
                         else
                         {
-                            $entries = $model->entries($type, (int) $id, $report === 'zona_plus', $from, $to);
-                            if( $report === 'salidas' )
-                                [$headers, $rows, $notes] = $this->outgoingReport($entries);
+                            if( $report === 'medidas' )
+                                [$headers, $rows, $notes] = $this->measuresReport($model->measures($type, (int) $id, $from, $to), $stage);
+                            elseif( $report === 'complementario' )
+                                [$headers, $rows, $notes] = $this->complementaryReport(
+                                    $model->complementaryEntries($type, (int) $id, $from, $to),
+                                    $model->measures($type, (int) $id, $from, $to, true),
+                                    array_values(array_filter($weightStages, 'strlen')),
+                                    array_values(array_filter($dimensionStages, 'strlen'))
+                                );
+                            elseif( $report === 'observaciones' )
+                                [$headers, $rows, $notes] = $this->observationsReport($model->observations($type, (int) $id, $from, $to));
                             else
-                                [$headers, $rows, $notes] = $this->zoneReport($model, $entries);
+                            {
+                                $entries = $model->entries($type, (int) $id, $report === 'zona_plus', $from, $to);
+                                if( $report === 'salidas' )
+                                    [$headers, $rows, $notes] = $this->outgoingReport($entries);
+                                else
+                                    [$headers, $rows, $notes] = $this->zoneReport($model, $entries);
+                            }
+                            array_unshift($notes, ($type === 'cliente' ? 'Cliente: ' : 'Consolidado: ').$filterName);
+                            if( (in_array($report, ['observaciones', 'complementario'], true) && $from !== '')
+                                || (!in_array($report, ['observaciones', 'complementario'], true) && ($type === 'cliente' || $report === 'medidas')) )
+                                $notes[] = 'Fecha de creación de entrada: '.$from.' a '.$to.' (ambos días incluidos).';
+                            $generated = true;
                         }
-                        array_unshift($notes, ($type === 'cliente' ? 'Cliente: ' : 'Consolidado: ').$filterName);
-                        if( ($report === 'observaciones' && $from !== '') || ($report !== 'observaciones' && ($type === 'cliente' || $report === 'medidas')) )
-                            $notes[] = 'Fecha de creación de entrada: '.$from.' a '.$to.' (ambos días incluidos).';
-                        $generated = true;
                     }
                 }
             }
@@ -95,13 +139,136 @@ class CoverageReportController extends Controller
                 $error = 'No fue posible generar el archivo Excel.';
             }
         }
-        $clients = $model->clients();
         $consolidations = $model->consolidations();
         if( !is_string($from) ) $from = '';
         if( !is_string($to) ) $to = '';
         if( !is_string($stage) ) $stage = '';
+        if( !$this->validPriorities($weightStages) ) $weightStages = array_keys(self::MEASURE_STAGES);
+        if( !$this->validPriorities($dimensionStages) ) $dimensionStages = array_keys(self::MEASURE_STAGES);
+        $weightStages = array_values($weightStages);
+        $dimensionStages = array_values($dimensionStages);
         $measureStages = self::MEASURE_STAGES;
-        return view('coverage-report/index', compact('clients', 'consolidations', 'report', 'clientId', 'consolidatedId', 'from', 'to', 'stage', 'measureStages', 'error', 'headers', 'rows', 'notes', 'generated'));
+        return view('coverage-report/index', compact('clients', 'consolidations', 'depots', 'depotId', 'report', 'clientId', 'consolidatedId', 'from', 'to', 'stage', 'weightStages', 'dimensionStages', 'measureStages', 'error', 'headers', 'rows', 'notes', 'generated'));
+    }
+
+    private function mexWarehouseEntriesReport(array $entries)
+    {
+        $headers = ['Fecha de entrada en Bodega MEX', 'Bodega MEX', 'Guía', 'Consolidado', 'Cliente'];
+        $rows = [];
+        foreach( $entries as $entry )
+            $rows[] = [
+                (string) $entry->fecha_entrada,
+                (string) $entry->bodega,
+                (string) $entry->entrada,
+                (string) ($entry->consolidado ?? ''),
+                (string) ($entry->cliente ?? ''),
+            ];
+        return [$headers, $rows];
+    }
+
+    private function validPriorities($stages)
+    {
+        if( !is_array($stages) || count($stages) > count(self::MEASURE_STAGES) )
+            return false;
+        $selected = [];
+        foreach( $stages as $stage )
+        {
+            if( !is_string($stage) || ($stage !== '' && !array_key_exists($stage, self::MEASURE_STAGES)) )
+                return false;
+            if( $stage !== '' )
+                $selected[] = $stage;
+        }
+        return count($selected) > 0 && count($selected) === count(array_unique($selected));
+    }
+
+    private function complementaryReport(array $records, array $measures, array $weightStages, array $dimensionStages)
+    {
+        $headers = ['Consolidado', 'Cliente', 'Entrada', 'Fecha de entrada',
+            'Peso', 'Ancho', 'Altura', 'Profundidad', 'Etapas utilizadas',
+            'Destinatario', 'Teléfono', 'Dirección destinatario', 'CP destinatario', 'Ciudad destinatario',
+            'Estado destinatario', 'País destinatario', 'Referencias', 'Verificación destinatario', 'Fecha de verificación',
+            'Cobertura de salida', 'Dirección ocurre o aliado', 'Transportadora', 'Rastreo'];
+        $byEntry = [];
+        $duplicates = [];
+        foreach( $measures as $measure )
+        {
+            if( $measure->etapa === null )
+                continue;
+            if( isset($byEntry[$measure->entrada_id][$measure->etapa]) )
+                $duplicates[$measure->entrada_id] = true;
+            // measures() orders by ID; the last record is the most recently created for the stage.
+            $byEntry[$measure->entrada_id][$measure->etapa] = $measure;
+        }
+
+        $entries = [];
+        foreach( $records as $record )
+            $entries[$record->entrada_id][] = $record;
+        $rows = [];
+        $multipleExits = 0;
+        $labels = config('wayouts', 'cover_labels');
+        foreach( $entries as $id => $exits )
+        {
+            $entry = $exits[0];
+            $row = [(string) ($entry->consolidado ?? ''), (string) ($entry->cliente ?? ''),
+                (string) $entry->entrada, (string) $entry->fecha_entrada];
+            $stageFields = [];
+            foreach( ['peso', 'ancho', 'altura', 'profundidad'] as $field )
+            {
+                $selected = null;
+                foreach( $field === 'peso' ? $weightStages : $dimensionStages as $stage )
+                {
+                    $candidate = $byEntry[$id][$stage] ?? null;
+                    if( $candidate !== null && $candidate->$field !== null && $candidate->$field !== '' )
+                    {
+                        $selected = $candidate;
+                        break;
+                    }
+                }
+                $row[] = $selected === null ? '' : (string) $selected->$field;
+                if( $selected !== null )
+                    $stageFields[$selected->etapa][] = $field;
+            }
+            $stagesUsed = [];
+            foreach( $stageFields as $stage => $fields )
+                $stagesUsed[] = self::MEASURE_STAGES[$stage].': '.implode(', ', $fields);
+            $row[] = implode("\n", $stagesUsed);
+            array_push($row, (string) ($entry->destinatario_nombre ?? ''), (string) ($entry->destinatario_telefono ?? ''),
+                (string) ($entry->destinatario_direccion ?? ''), (string) ($entry->destinatario_postal ?? ''),
+                (string) ($entry->destinatario_ciudad ?? ''), (string) ($entry->destinatario_estado ?? ''),
+                (string) ($entry->destinatario_pais ?? ''), (string) ($entry->destinatario_referencias ?? ''),
+                $entry->destinatario_id === null ? 'Sin destinatario' : ($entry->verificacion_at === null ? 'No verificado' : 'Verificado'),
+                (string) ($entry->verificacion_at ?? ''));
+            $outgoing = [[], [], [], []];
+            if( count($exits) > 1 )
+                $multipleExits++;
+            foreach( $exits as $index => $exit )
+            {
+                $address = '';
+                if( $exit->cobertura === 'ocurre' )
+                    $address = CoverageReport::address([$exit->direccion, $exit->postal, $exit->ciudad, $exit->estado, $exit->pais]);
+                elseif( $exit->cobertura === 'domicilio_aliado' )
+                    $address = CoverageReport::address([$exit->aliado, $exit->aliado_direccion, $exit->aliado_postal, $exit->aliado_ciudad, $exit->aliado_estado, $exit->aliado_pais]);
+                $prefix = count($exits) > 1 ? ($index + 1).'. ' : '';
+                $outgoing[0][] = $prefix.($exit->salida_id === null ? 'Sin salida' : ($labels[$exit->cobertura] ?? $exit->cobertura));
+                $outgoing[1][] = $prefix.($address !== '' ? $address : (in_array($exit->cobertura, ['ocurre', 'domicilio_aliado'], true) ? 'No registrada' : 'No aplica'));
+                $outgoing[2][] = $prefix.($exit->transportadora ?: 'Sin transportadora');
+                $outgoing[3][] = $prefix.($exit->rastreo ?: 'Sin rastreo');
+            }
+            foreach( $outgoing as $values )
+                $row[] = implode("\n", $values);
+            $rows[] = $row;
+        }
+        $notes = [
+            'Cada fila corresponde a una entrada. Se busca cada dato en las etapas seleccionadas por orden de prioridad; los datos faltantes quedan vacíos. Las etapas utilizadas agrupan los datos que aporta cada una. Los valores se muestran sin conversión y pueden tener unidades distintas.',
+            'Prioridad de peso: '.implode(', ', array_map(function($stage) { return self::MEASURE_STAGES[$stage]; }, $weightStages)).'.',
+            'Prioridad de dimensiones: '.implode(', ', array_map(function($stage) { return self::MEASURE_STAGES[$stage]; }, $dimensionStages)).'.',
+            'Se muestran los datos actuales y el destinatario con el ID más reciente.',
+        ];
+        if( $duplicates )
+            $notes[] = 'Hay '.count($duplicates).' entradas con registros de medidas duplicados en alguna etapa; se utiliza el registro con ID más reciente de cada etapa. Consulta el reporte Peso y medidas para verlos todos.';
+        if( $multipleExits )
+            $notes[] = 'Hay '.$multipleExits.' entradas con varias salidas; sus datos se enumeran en el mismo orden en cada columna de salida.';
+        return [$headers, $rows, $notes];
     }
 
     private function observationsReport(array $entries)

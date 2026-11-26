@@ -104,7 +104,22 @@ $db->exec('CREATE TABLE clientes (id INTEGER, nombre TEXT, alias TEXT);
         (1, 1, "cliente", "0", "libras", "10", "20", "30", "pulgadas"),
         (2, 1, "bodega_usa", "12.5", "kilogramos", "25", "30", "40", "centimetros"),
         (3, 1, "cliente", "2", "libras", NULL, NULL, NULL, "pulgadas");');
+$db->exec('ALTER TABLE entradas ADD COLUMN bodega_mex_id INTEGER;
+    ALTER TABLE entradas ADD COLUMN en_bodega_mex_by INTEGER;
+    ALTER TABLE entradas ADD COLUMN recibido_at TEXT;
+    CREATE TABLE bodegas_mex (id INTEGER, nombre TEXT, deleted_at TEXT);
+    INSERT INTO bodegas_mex VALUES (1, "Bodega Centro", NULL), (2, "Bodega Norte", NULL), (3, "Bodega Baja", "2026-01-01");
+    UPDATE entradas SET bodega_mex_id = 1, en_bodega_mex_by = 11, recibido_at = "2026-01-02 23:59:59" WHERE id = 1;
+    UPDATE entradas SET bodega_mex_id = 2, en_bodega_mex_by = 12, recibido_at = "2026-01-02 00:00:00" WHERE id = 2;
+    UPDATE entradas SET bodega_mex_id = 1, en_bodega_mex_by = 11, recibido_at = "2026-01-03 00:00:00" WHERE id = 3;
+    UPDATE entradas SET bodega_mex_id = 1, en_bodega_mex_by = 11, recibido_at = "2026-01-02 12:00:00" WHERE id = 4;
+    UPDATE entradas SET bodega_mex_id = 1, recibido_at = "2026-01-02 12:00:00" WHERE id = 5;');
 $measureModel = new MeasuresReportFixture($db);
+$warehouseEntries = $measureModel->mexWarehouseEntries(1, '2026-01-02', '2026-01-02');
+verify(count($warehouseEntries) === 2 && $warehouseEntries[0]->entrada === 'E4' && $warehouseEntries[1]->entrada === 'E1', 'El reporte MEX debe incluir los extremos del día, filtrar por bodega y excluir guías no recibidas en MEX.');
+verify($warehouseEntries[0]->bodega === 'Bodega Centro' && $warehouseEntries[0]->cliente === 'Cliente B', 'El reporte debe identificar la bodega y conservar datos de la guía sin limitarse a cliente o consolidado.');
+$clientWarehouseEntries = $measureModel->mexWarehouseEntries(1, '2026-01-02', '2026-01-02', 1);
+verify(count($clientWarehouseEntries) === 1 && $clientWarehouseEntries[0]->entrada === 'E1', 'El filtro opcional de cliente debe limitar las guías de la bodega seleccionada.');
 $records = $measureModel->measures('consolidado', 1, '2026-01-01', '2026-01-02');
 [$measureHeaders, $measureRows, $measureNotes] = $invoke('measuresReport', $records);
 verify(count($measureRows) === 11, 'Deben incluirse ambos extremos del rango, las cinco etapas y los registros duplicados.');
@@ -186,11 +201,15 @@ class CoverageReportTestTemplate {
     public function expand($name) {}
 }
 $template = new CoverageReportTestTemplate;
-$clients = $consolidations = $headers = $rows = $notes = [];
+$clients = [(object) ['id' => 1, 'nombre' => 'Cliente A', 'alias' => null], (object) ['id' => 2, 'nombre' => 'Cliente B', 'alias' => null]];
+$consolidations = $headers = $rows = $notes = [];
+$depots = [(object) ['id' => 1, 'nombre' => 'Bodega Centro']];
 $clientId = $consolidatedId = $from = $to = $stage = $error = '';
+$depotId = '1';
 $measureStages = ['cliente' => 'Cliente', 'bodega_usa' => 'Bodega USA', 'bodega_mex_entrada' => 'Bodega México entrada', 'bodega_mex_salida' => 'Bodega México salida', 'transportadora' => 'Transportadora'];
 $generated = true;
-foreach( ['salidas' => 'xlsx', 'zona_plus' => 'csv', 'medidas' => 'xlsx', 'observaciones' => 'xlsx'] as $report => $format ) {
+foreach( ['salidas' => 'xlsx', 'zona_plus' => 'csv', 'medidas' => 'xlsx', 'observaciones' => 'xlsx', 'entradas_mex' => 'xlsx'] as $report => $format ) {
+    $clientId = $report === 'entradas_mex' ? '1' : '';
     ob_start();
     require dirname(__DIR__).'/views/coverage-report/index.php';
     $html = ob_get_clean();
@@ -198,17 +217,22 @@ foreach( ['salidas' => 'xlsx', 'zona_plus' => 'csv', 'medidas' => 'xlsx', 'obser
     $document = new DOMDocument;
     @$document->loadHTML('<?xml encoding="UTF-8">'.$html);
     $xpath = new DOMXPath($document);
-    $tabId = $report === 'zona_plus' ? 'zona' : $report;
+    $tabId = $report === 'zona_plus' ? 'zona' : ($report === 'entradas_mex' ? 'entradas-mex' : $report);
     verify($xpath->query('//*[@id="tab-'.$tabId.'" and contains(concat(" ", normalize-space(@class), " "), " active ") and @aria-selected="true"]')->length === 1
         && $xpath->query('//*[@id="filtros-'.$tabId.'" and contains(concat(" ", normalize-space(@class), " "), " active ")]')->length === 1,
         'El reporte consultado debe mantener su pestaña y filtros activos.');
     verify($xpath->query('//*[@data-target="#report-filters" and @aria-controls="report-filters"]')->length === 1, 'Debe poder ocultarse el panel de filtros.');
     if( $report === 'medidas' )
         verify(strpos($html, 'medidas_desde') !== false && strpos($html, 'medidas_hasta') !== false && strpos($html, 'Consultar medidas') !== false, 'El formulario debe permitir consultar medidas por rango.');
+    if( $report === 'entradas_mex' )
+        verify(strpos($html, 'entradas_mex_bodega') !== false && strpos($html, 'entradas_mex_cliente') !== false && strpos($html, 'Todos los clientes') !== false
+            && strpos($html, 'value="1" selected') !== false && strpos($html, 'entradas_mex_desde') !== false && strpos($html, 'entradas_mex_hasta') !== false
+            && strpos($html, 'bodega=1') !== false && strpos($html, 'cliente=1') !== false, 'El formulario y la descarga deben conservar bodega, cliente y rango de fechas.');
 }
 
 $superAdmin = false;
 $generated = false;
+$clientId = '';
 ob_start();
 require dirname(__DIR__).'/views/coverage-report/index.php';
 $html = ob_get_clean();
@@ -223,6 +247,21 @@ $instance = $connectionClass->getProperty('instance');
 $instance->setAccessible(true);
 $instance->setValue(null, $connection);
 $_SERVER['REQUEST_METHOD'] = 'GET';
+$_GET = ['reporte' => 'entradas_mex', 'bodega' => '1', 'desde' => '2026-01-02', 'hasta' => '2026-01-02'];
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && $result['error'] === '' && count($result['rows']) === 2 && $result['rows'][0][2] === 'E4', 'El reporte debe consultarse por recepción, bodega y rango indicado.');
+$_GET['cliente'] = '1';
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 1 && $result['rows'][0][2] === 'E1' && in_array('Cliente: Cliente A', $result['notes'], true), 'El filtro opcional de cliente debe aplicarse y mostrarse en el resultado.');
+foreach( [
+    ['reporte' => 'entradas_mex', 'bodega' => '3', 'desde' => '2026-01-02', 'hasta' => '2026-01-02'],
+    ['reporte' => 'entradas_mex', 'bodega' => '1', 'cliente' => '999', 'desde' => '2026-01-02', 'hasta' => '2026-01-02'],
+    ['reporte' => 'entradas_mex', 'bodega' => '1', 'desde' => '2026-01-03', 'hasta' => '2026-01-02'],
+] as $invalidMexReport ) {
+    $_GET = $invalidMexReport;
+    $result = (new \Controllers\CoverageReportController)->index();
+    verify(!$result['generated'] && $result['error'] !== '', 'El reporte MEX debe rechazar bodegas no disponibles y rangos inválidos.');
+}
 foreach( ['', 'csv', 'xlsx'] as $format ) {
     $_GET = ['reporte' => 'medidas', 'cliente' => '1', 'desde' => '2026-01-01', 'hasta' => '2026-01-02', 'formato' => $format, 'etapa' => 'bodega_usa'];
     ob_start();
@@ -332,5 +371,166 @@ $saveObservation->execute(['{invalid', 2]);
 $_GET = ['reporte' => 'observaciones', 'consolidado' => '1'];
 $result = (new \Controllers\CoverageReportController)->index();
 verify($result['generated'] && count($result['rows']) === 3 && strpos(implode(' ', $result['notes']), '1 entradas con observaciones') !== false, 'Los datos ilegibles deben señalarse sin ocultar las observaciones válidas.');
+
+$db->exec('CREATE TABLE entrada_destinatario (id INTEGER, entrada_id INTEGER, nombre TEXT, telefono TEXT, direccion TEXT, postal TEXT, referencias TEXT, ciudad TEXT, estado TEXT, pais TEXT, verificacion_at TEXT);
+    CREATE TABLE salidas (id INTEGER, entrada_id INTEGER, rastreo TEXT, cobertura TEXT, direccion TEXT, postal TEXT, ciudad TEXT, estado TEXT, pais TEXT, transportadora_id INTEGER, aliado_domicilio_id INTEGER);
+    CREATE TABLE transportadoras (id INTEGER, nombre TEXT);
+    CREATE TABLE aliados_domicilio (id INTEGER, nombre TEXT, direccion TEXT, postal TEXT, ciudad TEXT, estado TEXT, pais TEXT);
+    INSERT INTO entrada_destinatario VALUES
+        (1, 1, "Anterior", "", "", "", "", "", "", "", NULL),
+        (2, 1, "Destinatario", "555", "Calle 1", "00123", "Puerta azul", "Ciudad", "Estado", "México", "2026-01-03 10:00:00"),
+        (3, 2, "Sin verificar", "", "", "", "", "", "", "", NULL);
+    INSERT INTO transportadoras VALUES (1, "Paquetería");
+    INSERT INTO aliados_domicilio VALUES (1, "Aliado", "Calle aliado", "00555", "Ciudad", "Estado", "México");
+    INSERT INTO salidas VALUES
+        (1, 1, "00123", "ocurre", "Sucursal", "00444", "Ciudad", "Estado", "México", 1, NULL),
+        (2, 1, "00456", "domicilio_aliado", NULL, NULL, NULL, NULL, NULL, 1, 1);
+    INSERT INTO entrada_medidas VALUES
+        (4, 2, "bodega_usa", NULL, NULL, "10", NULL, "30", "pulgadas"),
+        (5, 2, "bodega_mex_entrada", "0", "kilogramos", NULL, "20", NULL, "centimetros");');
+
+$superAdmin = true;
+$_GET = ['reporte' => 'complementario', 'consolidado' => '1', 'desde' => '2026-01-01', 'hasta' => '2026-01-02',
+    'prioridad_peso' => ['bodega_mex_entrada', 'bodega_usa', 'cliente', '', ''],
+    'prioridad_dimensiones' => ['bodega_usa', 'bodega_mex_entrada', 'cliente', '', '']];
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 2, 'El reporte complementario debe incluir una fila por entrada dentro del rango.');
+$first = array_combine($result['headers'], $result['rows'][0]);
+$second = array_combine($result['headers'], $result['rows'][1]);
+verify($first['Peso'] === '12.5' && $first['Ancho'] === '25' && $first['Etapas utilizadas'] === 'Bodega USA: peso, ancho, altura, profundidad', 'La misma etapa debe agrupar todos los datos que aporta.');
+verify($second['Peso'] === '0' && $second['Ancho'] === '10' && $second['Altura'] === '20' && $second['Etapas utilizadas'] === "Bodega México entrada: peso, altura\nBodega USA: ancho, profundidad", 'Las etapas distintas deben agrupar sus datos, incluido el peso cero.');
+verify(!in_array('Etapa de peso', $result['headers'], true) && !in_array('Etapa de ancho', $result['headers'], true), 'No deben mostrarse columnas de etapa por dato.');
+verify(!array_filter($result['headers'], function($header) { return strpos($header, 'Unidad') !== false; })
+    && count($result['headers']) === count($result['rows'][0]), 'El reporte complementario no debe mostrar columnas de unidades.');
+verify($first['Destinatario'] === 'Destinatario' && $first['CP destinatario'] === '00123' && $first['Verificación destinatario'] === 'Verificado' && $second['Verificación destinatario'] === 'No verificado', 'Debe mostrarse el destinatario más reciente y su verificación.');
+verify(strpos($first['Dirección ocurre o aliado'], 'Sucursal, 00444') !== false && strpos($first['Dirección ocurre o aliado'], 'Aliado, Calle aliado') !== false && strpos($first['Transportadora'], "1. Paquetería\n2. Paquetería") !== false, 'Todas las salidas y sus transportadoras deben conservarse en orden.');
+verify(strpos(implode(' ', $result['notes']), 'duplicados') !== false && strpos(implode(' ', $result['notes']), 'varias salidas') !== false && $second['Cobertura de salida'] === 'Sin salida', 'Deben advertirse los duplicados y las salidas múltiples e incluir entradas sin salida.');
+verify(strpos(implode(' ', $result['notes']), '2026-01-01 a 2026-01-02') !== false, 'El rango opcional debe reflejarse cuando se utiliza.');
+extract($result);
+ob_start();
+require dirname(__DIR__).'/views/coverage-report/index.php';
+$html = ob_get_clean();
+verify(strpos($html, 'id="filtros-complementario"') !== false && strpos($html, 'prioridad_peso%5B0%5D=bodega_mex_entrada') !== false && strpos($html, 'prioridad_dimensiones%5B0%5D=bodega_usa') !== false, 'La vista y la descarga deben conservar ambas prioridades.');
+verify(strpos($html, '<th>Unidad de peso</th>') === false && strpos($html, '<th>Unidad de ancho</th>') === false, 'La tabla no debe mostrar las columnas de unidades.');
+$_GET['formato'] = 'xlsx';
+ob_start();
+(new \Controllers\CoverageReportController)->index();
+$complementaryXlsx = ob_get_clean();
+$complementaryFile = tempnam(sys_get_temp_dir(), 'complementario_test_');
+if( $complementaryFile === false ) throw new RuntimeException('No se pudo crear el archivo temporal de prueba.');
+try {
+    file_put_contents($complementaryFile, $complementaryXlsx);
+    $zip = new ZipArchive;
+    verify($zip->open($complementaryFile) === true, 'La descarga complementaria debe ser un Excel válido.');
+    $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+    verify(strpos($sheet, 'Sucursal') !== false && strpos($sheet, '00123') !== false && strpos($sheet, 'Bodega México entrada') !== false && strpos($sheet, '>E3<') === false, 'El Excel debe conservar datos de destino, etapas y filtros.');
+    verify(strpos($sheet, 'Unidad de peso') === false && strpos($sheet, 'Unidad de ancho') === false && strpos($sheet, '>kilogramos<') === false && strpos($sheet, '>pulgadas<') === false, 'El Excel complementario no debe incluir columnas ni valores de unidades.');
+    verify(strpos($sheet, 'Etapas utilizadas') !== false && strpos($sheet, 'Bodega USA: peso, ancho, altura, profundidad') !== false && strpos($sheet, 'Etapa de peso') === false, 'El Excel debe agrupar las etapas y sus datos en una sola columna.');
+} finally {
+    unlink($complementaryFile);
+}
+unset($_GET['formato']);
+$db->exec('INSERT INTO entrada_medidas VALUES (6, 3, "cliente", "7", "libras", NULL, NULL, NULL, "pulgadas")');
+$rangeQuery = $_GET;
+unset($_GET['desde'], $_GET['hasta']);
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 3 && $result['rows'][2][2] === 'E3' && $result['rows'][2][4] === '7', 'Sin fechas deben incluirse todas las entradas y medidas del consolidado.');
+verify(strpos(implode(' ', $result['notes']), 'Fecha de creación de entrada:') === false, 'No debe mostrarse un rango inexistente.');
+extract($result);
+ob_start();
+require dirname(__DIR__).'/views/coverage-report/index.php';
+$html = ob_get_clean();
+$document = new DOMDocument;
+@$document->loadHTML('<?xml encoding="UTF-8">'.$html);
+$xpath = new DOMXPath($document);
+verify($xpath->query('//*[@id="complementario_desde" and @required]')->length === 0 && $xpath->query('//*[@id="complementario_hasta" and @required]')->length === 0, 'Las fechas no deben ser obligatorias inicialmente para consultar por consolidado.');
+verify(strpos($html, 'opcional por consolidado') !== false && strpos($html, 'prioridad_peso%5B0%5D=bodega_mex_entrada') !== false, 'La vista debe explicar el rango opcional y conservar prioridades en la descarga.');
+$_GET['formato'] = 'xlsx';
+ob_start();
+(new \Controllers\CoverageReportController)->index();
+$allXlsx = ob_get_clean();
+$allFile = tempnam(sys_get_temp_dir(), 'consolidado_sin_fecha_');
+if( $allFile === false ) throw new RuntimeException('No se pudo crear el archivo temporal de prueba.');
+try {
+    file_put_contents($allFile, $allXlsx);
+    $zip = new ZipArchive;
+    verify($zip->open($allFile) === true, 'La descarga sin fechas debe ser un Excel válido.');
+    $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+    verify(strpos($sheet, '>E3<') !== false && strpos($sheet, '>7<') !== false, 'El Excel sin fechas debe incluir todas las entradas y sus medidas.');
+} finally {
+    unlink($allFile);
+}
+unset($_GET['formato']);
+$_GET['desde'] = '2026-01-01';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && $result['error'] !== '', 'Un rango parcial por consolidado debe rechazarse.');
+$_GET['hasta'] = '2025-12-31';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && strpos($result['error'], 'fecha inicial') !== false, 'Un rango invertido por consolidado debe rechazarse.');
+$_GET = $rangeQuery;
+unset($_GET['consolidado'], $_GET['desde'], $_GET['hasta']);
+$_GET['cliente'] = '1';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && $result['error'] !== '', 'El rango debe seguir siendo obligatorio por cliente.');
+$_GET = $rangeQuery;
+$_GET['prioridad_peso'] = ['cliente', 'cliente'];
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && strpos($result['error'], 'sin repetir') !== false, 'Las prioridades duplicadas deben rechazarse.');
+$_GET['prioridad_peso'] = [['cliente']];
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && $result['error'] !== '', 'Las prioridades inválidas deben rechazarse.');
+$_GET['prioridad_peso'] = ['', ''];
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && $result['error'] !== '', 'Debe seleccionarse al menos una etapa para cada grupo.');
+$_GET['prioridad_peso'] = ['cliente'];
+$_GET['prioridad_dimensiones'] = ['cliente'];
+$result = (new \Controllers\CoverageReportController)->index();
+$excluded = array_combine($result['headers'], $result['rows'][0]);
+verify($excluded['Peso'] === '2' && $excluded['Ancho'] === '', 'No deben usarse etapas excluidas ni datos de registros anteriores de la misma etapa.');
+$_GET['cliente'] = '1';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && strpos($result['error'], 'no ambos') !== false, 'No se deben combinar cliente y consolidado.');
+unset($_GET['consolidado']);
+$_GET['desde'] = '2026-01-02';
+$_GET['hasta'] = '2026-01-02';
+$result = (new \Controllers\CoverageReportController)->index();
+verify($result['generated'] && count($result['rows']) === 2 && $result['rows'][0][2] === 'E2' && $result['rows'][1][2] === 'E5', 'El filtro por cliente debe respetar el rango y todos sus consolidados.');
+$missing = array_combine($result['headers'], $result['rows'][1]);
+verify($missing['Verificación destinatario'] === 'Sin destinatario' && $missing['Peso'] === '' && $missing['Cobertura de salida'] === 'Sin salida', 'Los datos ausentes deben mostrarse sin inventar valores.');
+$_GET['desde'] = '2026-01-01';
+$_GET['hasta'] = '2026-01-01';
+$result = (new \Controllers\CoverageReportController)->index();
+$latest = array_combine($result['headers'], $result['rows'][0]);
+verify($latest['Peso'] === '2' && $latest['Etapas utilizadas'] === 'Cliente: peso', 'En una etapa duplicada debe usarse el registro de ID más reciente.');
+$_GET['desde'] = '2026-01-03';
+$result = (new \Controllers\CoverageReportController)->index();
+verify(!$result['generated'] && strpos($result['error'], 'fecha inicial') !== false, 'El rango invertido debe rechazarse.');
+function session_get($key, $field = null) { return $GLOBALS['reportRole']; }
+$_GET['desde'] = '2026-01-01';
+foreach( ['administrador', 'documentador', 'superadministrador'] as $reportRole ) {
+    $superAdmin = $reportRole === 'superadministrador';
+    \Layers\CoverageReportLayer::run('index');
+    unset($_GET['formato']);
+    $result = (new \Controllers\CoverageReportController)->index();
+    verify($result['generated'] && $result['error'] === '' && count($result['rows']) === 1, 'Los roles autorizados deben poder consultar el reporte complementario.');
+    extract($result);
+    ob_start();
+    require dirname(__DIR__).'/views/coverage-report/index.php';
+    $html = ob_get_clean();
+    verify(strpos($html, 'id="tab-complementario"') !== false && strpos($html, 'class="tab-pane active" id="filtros-complementario"') !== false, 'El reporte debe ser visible y permanecer activo para los roles autorizados.');
+    if( !$superAdmin )
+        verify(strpos($html, 'id="tab-medidas"') === false && strpos($html, 'id="tab-zona"') === false, 'Los demás reportes restringidos deben permanecer ocultos.');
+    foreach( ['csv', 'xlsx'] as $format ) {
+        $_GET['formato'] = $format;
+        ob_start();
+        (new \Controllers\CoverageReportController)->index();
+        $output = ob_get_clean();
+        verify($format === 'xlsx' ? substr($output, 0, 2) === 'PK' : strpos($output, 'E1') !== false, 'Los roles autorizados deben poder descargar el reporte.');
+    }
+}
+foreach( ['cliente', 'bodega_usa', 'bodega_mex'] as $reportRole )
+    verify(!\Layers\CoverageReportLayer::only(['administrador', 'documentador']), 'Los demás roles no deben tener acceso al módulo de reportes.');
 
 echo "Pruebas de reportes correctas.\n";
