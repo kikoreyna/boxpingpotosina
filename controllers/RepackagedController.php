@@ -2,7 +2,6 @@
 
 use System\Core\Controller;
 use Models\Entry;
-use Models\Measure;
 use Models\Coder;
 
 class RepackagedController extends Controller
@@ -88,17 +87,6 @@ class RepackagedController extends Controller
             return redirect("reempacado/seleccionar/{$post['numero']}/?codigo_reempacado={$post['codigo_reempacado']}");
         }
         $entry = array_pop($entries);
-
-        $model_measure = new Measure;
-        $measures_entry = $model_measure->where('entrada_id','=',$entry->id);
-        // $measure_bmex_entrada = array_filter($measures_entry, function ($me) {
-        //     return $me->etapa === 'bodega_mex_entrada';
-        // });
-
-        if( is_null($entry->en_bodega_mex_by) ) {
-            $this->message(['warning', "Guia <b>{$post['numero']}</b> Require registro y medidas de entrada en bodega Mex"]);
-            return back();
-        }
 
         if( session_has('repacker_passcode') ) session_erase('repacker_passcode');
 
