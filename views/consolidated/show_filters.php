@@ -45,7 +45,7 @@
             <select name="transportadora" class="form-control form-control-sm">
                 <option value="cualquier">Todas</option>
                 <?php foreach($inputs_filter['transports'] as $transport): ?>
-                <?php $select = $filters['transport'] === $transport->id ? 'selected' : '' ?>
+                <?php $select = $filters['transport'] === (string) $transport->id ? 'selected' : '' ?>
                 <option value="<?= $transport->id ?>" <?= $select ?>><?= $transport->nombre ?></option>
                 <?php endforeach ?>
             </select>
