@@ -1,5 +1,4 @@
 <?php $template->fill('content') ?>
-<?php $template->insert('partials/alert') ?>
 <div class="card">
     <div class="card-header"><span class="lead">Escaneo rápido de cajas</span></div>
     <div class="card-body">
@@ -9,6 +8,9 @@
             <div class="form-group">
                 <label for="observacion">Observación opcional para la siguiente caja</label>
                 <input type="text" class="form-control" id="observacion" name="observacion" maxlength="2000">
+            </div>
+            <div class="sticky-top" role="status" aria-live="polite">
+                <?php $template->insert('partials/alert') ?>
             </div>
             <div class="form-group">
                 <label for="numero">Escanear número de entrada</label>
