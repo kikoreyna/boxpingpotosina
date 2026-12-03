@@ -10,13 +10,23 @@ class Consolidated extends Model
     protected $entriesdest_table = 'entrada_destinatario'; //kiko
     protected $timestamps = true;
 
-    public function availableForQuickScan()
+    public function availableForQuickScan(\DateTimeImmutable $today = null)
     {
-        $stmt = $this->pdo->prepare("SELECT cs.id, cs.numero, c.nombre AS cliente_nombre, c.alias AS cliente_alias
+        $query = "SELECT cs.id, cs.numero, c.nombre AS cliente_nombre, c.alias AS cliente_alias
             FROM consolidados cs INNER JOIN clientes c ON c.id = cs.cliente_id
-            WHERE c.captura_rapida = 1 AND c.deleted_at IS NULL AND cs.cerrado_at IS NULL
-            ORDER BY cs.id DESC");
-        $stmt->execute();
+            WHERE c.captura_rapida = 1 AND c.deleted_at IS NULL AND cs.cerrado_at IS NULL";
+        $params = [];
+        if( $today !== null )
+        {
+            $today = $today->setTime(0, 0);
+            $previous = $today->modify('first day of previous month');
+            $from = $previous->setDate((int) $previous->format('Y'), (int) $previous->format('n'),
+                min((int) $today->format('j'), (int) $previous->format('t')));
+            $query .= ' AND cs.created_at >= ? AND cs.created_at < ?';
+            $params = [$from->format('Y-m-d H:i:s'), $today->modify('+1 day')->format('Y-m-d H:i:s')];
+        }
+        $stmt = $this->pdo->prepare($query.' ORDER BY cs.id DESC');
+        $stmt->execute($params);
         return $stmt->fetchAll(\PDO::FETCH_OBJ);
     }
     

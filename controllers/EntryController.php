@@ -160,8 +160,9 @@ class EntryController extends \System\Core\Controller
 
     public function quickScanSelect()
     {
-        $consolidated = (new Consolidated)->availableForQuickScan();
-        return view('entry/quick_scan_select', compact('consolidated'));
+        $recent_only = session_get('user', 'type') === 'bodega_mex';
+        $consolidated = (new Consolidated)->availableForQuickScan($recent_only ? new \DateTimeImmutable('today') : null);
+        return view('entry/quick_scan_select', compact('consolidated', 'recent_only'));
     }
 
     public function quickScan($id = null)
