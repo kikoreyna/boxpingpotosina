@@ -5,6 +5,9 @@
 <div class="card">
     <div class="card-header">
         <div class='float-right'>
+            <?php if( !empty($consolidated->cliente_captura_rapida) && is_null($consolidated->cerrado_at) && is_null($consolidated->cliente_deleted_at) ): ?>
+            <a href="<?= url('entradas/escanear/'.$consolidated->id) ?>" class="btn btn-success btn-sm">Escaneo rápido</a>
+            <?php endif ?>
             <a href="<?= url('consolidados/editar/'.$consolidated->id) ?>" class="btn btn-warning btn-sm" data-toggle="tooltip" data-placement="left" title="Editar consolidado">
                 <i class="fas fa-pencil-alt"></i>
             </a>

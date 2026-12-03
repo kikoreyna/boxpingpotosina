@@ -9,6 +9,16 @@ class Consolidated extends Model
     protected $clients_table = 'clientes';
     protected $entriesdest_table = 'entrada_destinatario'; //kiko
     protected $timestamps = true;
+
+    public function availableForQuickScan()
+    {
+        $stmt = $this->pdo->prepare("SELECT cs.id, cs.numero, c.nombre AS cliente_nombre, c.alias AS cliente_alias
+            FROM consolidados cs INNER JOIN clientes c ON c.id = cs.cliente_id
+            WHERE c.captura_rapida = 1 AND c.deleted_at IS NULL AND cs.cerrado_at IS NULL
+            ORDER BY cs.id DESC");
+        $stmt->execute();
+        return $stmt->fetchAll(\PDO::FETCH_OBJ);
+    }
     
     public function allWithRelations($order = 'DESC')
     {
@@ -65,7 +75,8 @@ class Consolidated extends Model
     public function withRelations($id, $column = 'id')
     {
         $query = "SELECT cs.*, 
-                    c.id AS 'cliente_id', c.nombre AS 'cliente_nombre', c.alias AS 'cliente_alias' 
+                    c.id AS 'cliente_id', c.nombre AS 'cliente_nombre', c.alias AS 'cliente_alias',
+                    c.captura_rapida AS 'cliente_captura_rapida', c.deleted_at AS 'cliente_deleted_at'
                 FROM {$this->table} AS cs 
                 INNER JOIN {$this->clients_table} AS c
                 ON c.id = cs.cliente_id

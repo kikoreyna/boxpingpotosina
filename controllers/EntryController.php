@@ -158,6 +158,48 @@ class EntryController extends \System\Core\Controller
         ];
     }
 
+    public function quickScanSelect()
+    {
+        $consolidated = (new Consolidated)->availableForQuickScan();
+        return view('entry/quick_scan_select', compact('consolidated'));
+    }
+
+    public function quickScan($id = null)
+    {
+        if( !is_string($id) || !ctype_digit($id) || (int) $id < 1 )
+        {
+            $this->message(['danger', 'Selecciona un consolidado válido.']);
+            return redirect('entradas/escaneo');
+        }
+        $consolidated = (new Consolidated)->withRelations((int) $id);
+        if( !$consolidated || !$consolidated->cliente_captura_rapida || !is_null($consolidated->cerrado_at) || !is_null($consolidated->cliente_deleted_at) )
+        {
+            $this->message(['danger', 'El consolidado no está abierto o el cliente no tiene habilitada la captura rápida.']);
+            return redirect('entradas/escaneo');
+        }
+        return view('entry/quick_scan', compact('consolidated'));
+    }
+
+    public function storeQuickScan($id = null)
+    {
+        if( !is_string($id) || !ctype_digit($id) || (int) $id < 1 )
+        {
+            $this->message(['danger', 'Selecciona un consolidado válido.']);
+            return redirect('entradas/escaneo');
+        }
+        $post = $this->request->all();
+        try {
+            (new Entry)->storeQuickScan($id, $post['numero'] ?? null, $post['observacion'] ?? '', session_get('user'));
+            $this->message(['success', 'Entrada '.htmlspecialchars(trim($post['numero']), ENT_QUOTES, 'UTF-8').' guardada. Escanea la siguiente caja.']);
+        } catch( \InvalidArgumentException $exception ) {
+            $this->message(['danger', $exception->getMessage()]);
+        } catch( \Throwable $exception ) {
+            error_log('Error al guardar escaneo rápido: '.$exception->getMessage());
+            $this->message(['danger', 'No fue posible guardar la entrada. Inténtalo de nuevo o avisa al administrador.']);
+        }
+        return redirect('entradas/escanear/'.$id);
+    }
+
     public function create($consolidated_id = null)
     {
         $options_measure = config('measures');
@@ -708,7 +750,7 @@ class EntryController extends \System\Core\Controller
         
         $model_measure = new Measure;
         $entry->medidas = $model_measure->getStage($entry->id, 'cliente');
-        $entry->medidas->libras_a_kilos = $entry->medidas->medida_peso === 'libras'
+        $entry->medidas->libras_a_kilos = $entry->medidas->medida_peso === 'libras' && is_numeric($entry->medidas->peso)
                                         ? convert_units($entry->medidas->peso, 'libras', 'kilogramos')
                                         : null;
 

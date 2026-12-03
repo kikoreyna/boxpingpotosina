@@ -62,6 +62,10 @@
                 <label for="">Notas</label>
                 <textarea name="notas" rows="5" class="form-control"><?= $cliente->notas ?></textarea>
             </div>
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="captura_rapida" name="captura_rapida" value="1" <?= !empty($cliente->captura_rapida) ? 'checked' : '' ?>>
+                <label class="form-check-label" for="captura_rapida">Permitir escaneo rápido de cajas en consolidados</label>
+            </div>
             <fieldset class="border rounded p-3 mb-3">
                 <legend class="h6 px-1">Medidas visibles en el portal del cliente</legend>
                 <div class="form-check">

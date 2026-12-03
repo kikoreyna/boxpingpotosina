@@ -318,7 +318,7 @@ class ConsolidatedController extends Controller {
             });
             $entry->medidas = array_pop($measure_client_entry);
     
-            $entry->medidas->libras_a_kilos = $entry->medidas->medida_peso === 'libras'
+            $entry->medidas->libras_a_kilos = $entry->medidas->medida_peso === 'libras' && is_numeric($entry->medidas->peso)
                                             ? convert_units($entry->medidas->peso, 'libras', 'kilogramos')
                                             : null;
             array_push($entries, $entry);
@@ -352,7 +352,7 @@ class ConsolidatedController extends Controller {
                 $this->message(['danger', 'Faltan las medidas de cliente de la entrada '.$entry->numero]);
                 return redirect('consolidados/mostrar/'.$consolidated->id.$this->filterQuery());
             }
-            $entry->medidas->libras_a_kilos = $entry->medidas->medida_peso === 'libras'
+            $entry->medidas->libras_a_kilos = $entry->medidas->medida_peso === 'libras' && is_numeric($entry->medidas->peso)
                 ? convert_units($entry->medidas->peso, 'libras', 'kilogramos') : null;
         }
         return view('consolidated/print', compact('entries'));

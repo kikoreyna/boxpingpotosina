@@ -32,6 +32,9 @@ return [
     // Entradas
     'entradas' => 'EntryController:index',
     'entradas/crear' => 'EntryController:create',
+    'entradas/escaneo' => 'EntryController:quickScanSelect',
+    'entradas/escanear/' => 'EntryController:quickScan',
+    'entradas/guardar_escaneo/' => 'EntryController:storeQuickScan',
     'entradas/validacion_csv' => 'EntryController:validateCSV',
     'entradas/guardar' => 'EntryController:store',
     'entradas/mostrar/' => 'EntryController:show',

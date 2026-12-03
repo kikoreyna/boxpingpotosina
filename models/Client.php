@@ -8,6 +8,13 @@ class Client extends Model
     protected $table = 'clientes';
     protected $timestamps = true;
 
+    public static function quickScanPermissionData(array $post)
+    {
+        if( array_key_exists('captura_rapida', $post) && $post['captura_rapida'] !== '1' && $post['captura_rapida'] !== 1 )
+            throw new \InvalidArgumentException('La configuración de captura rápida no es válida.');
+        return ['captura_rapida' => isset($post['captura_rapida']) ? 1 : 0];
+    }
+
     public static function portalMeasurePermissionData(array $post)
     {
         $permissions = [];

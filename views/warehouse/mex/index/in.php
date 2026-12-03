@@ -5,6 +5,7 @@
 <div class="card">
     <div class="card-body">
         <h5 class="card-title text-uppercase mb-4">Entrada a bodega MEX</h5>
+        <p><a href="<?= url('entradas/escaneo') ?>" class="btn btn-success btn-sm">Escaneo rápido de consolidado</a></p>
         <form id="frm-registrar" action="<?= url('bodega/registrar/numero/entrada') ?>" method="post" autocomplete="off">
             <div class="row">
                 <div class="col-sm form-group">

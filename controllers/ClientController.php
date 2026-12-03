@@ -30,8 +30,14 @@ class ClientController extends Controller {
             'alias' => 'unique:clientes',
         ]);
         
+        try {
+            $post = array_merge($this->request->all(), Client::quickScanPermissionData($this->request->all()));
+        } catch( \InvalidArgumentException $exception ) {
+            $this->message(['danger', $exception->getMessage()]);
+            return back();
+        }
         $model = new Client;
-        if( ! $client_id = $model->store( $this->request->all() ) )
+        if( ! $client_id = $model->store( $post ) )
         {
             $this->message(['danger', 'Error al guardar nuevo cliente']);
             return back();
@@ -80,7 +86,7 @@ class ClientController extends Controller {
             return redirect('clientes');
 
         try {
-            $post = array_merge($this->request->all(), Client::portalMeasurePermissionData($this->request->all()));
+            $post = array_merge($this->request->all(), Client::portalMeasurePermissionData($this->request->all()), Client::quickScanPermissionData($this->request->all()));
         } catch( \InvalidArgumentException $exception ) {
             $this->message(['danger', $exception->getMessage()]);
             return back();

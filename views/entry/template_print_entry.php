@@ -87,7 +87,7 @@
         <?php endif ?>
         <tr>
             <td class="bg-light">Peso</td>
-            <td><?= $entry->medidas->peso ?> <?= $entry->medidas->medida_peso ?> / <?= $entry->medidas->libras_a_kilos ?> kg</td>
+            <td><?php if( $entry->medidas->peso !== null ): ?><?= $entry->medidas->peso ?> <?= $entry->medidas->medida_peso ?><?php if( $entry->medidas->libras_a_kilos !== null ): ?> / <?= $entry->medidas->libras_a_kilos ?> kg<?php endif ?><?php endif ?></td>
         </tr>
         <tr>
             <td class="bg-light">Volúmen</td>

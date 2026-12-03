@@ -515,7 +515,7 @@
                 <ul class="list-group list-group-flush">
                     <?php foreach($observaciones as $elem): ?>
                     <li class="list-group-item list-group-item-action">
-                        <p class="m-0"><?= $elem->observacion ?></p>
+                        <p class="m-0"><?= htmlspecialchars($elem->observacion, ENT_QUOTES, 'UTF-8') ?></p>
                         <small class="text-muted"><?= $elem->nombre ?> | <?= $elem->creado_at ?></small>
                     </li>
                     <?php endforeach ?>

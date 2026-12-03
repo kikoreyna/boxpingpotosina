@@ -4,6 +4,7 @@
 <div class="card">
     <div class="card-header">
         <span class="lead">Bodega USA | Entrada</span>
+        <a href="<?= url('entradas/escaneo') ?>" class="btn btn-success btn-sm float-right">Escaneo rápido de consolidado</a>
     </div>
     <div class="card-body">
         <form id="frm-registrar" action="<?= url('bodega/registrar/numero/entrada') ?>" method="post" autocomplete="off">

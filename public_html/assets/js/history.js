@@ -79,13 +79,11 @@ function appendDropOffStageModal($dropOffStage, $dropOffStage_template)
 
 function appendObservationsModal(observations, $observations_content)
 {
-    let content = '';
     $.each(observations, function (pos, o) {
-        li = `<li class="list-group-item list-group-item-action">
-                <span class="d-block">${o.observacion}</span>
-                <small class="text-secondary">${o.nombre} | ${o.creado_at}</small>
-              </li>`
-        content += li
+        let item = $('<li class="list-group-item list-group-item-action">')
+        item.append($('<span class="d-block">').text(o.observacion))
+        item.append($('<small class="text-secondary">').text(`${o.nombre} | ${o.creado_at}`))
+        $observations_content.append(item)
     })
-    return $observations_content.append(content);
+    return $observations_content;
 }

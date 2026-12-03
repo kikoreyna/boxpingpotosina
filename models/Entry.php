@@ -18,6 +18,99 @@ class Entry extends Model
     private $users_table = 'usuarios';
     private $wayouts_table = 'salidas';
     private $transports_table = 'transportadoras';
+
+    protected function lockQuickScan()
+    {
+        $stmt = $this->pdo->query("SELECT GET_LOCK('boxping_captura_rapida', 10)");
+        if( (int) $stmt->fetchColumn() !== 1 )
+            throw new \RuntimeException('No fue posible obtener el bloqueo de captura rápida.');
+    }
+
+    protected function unlockQuickScan()
+    {
+        $stmt = $this->pdo->query("SELECT RELEASE_LOCK('boxping_captura_rapida')");
+        if( (int) $stmt->fetchColumn() !== 1 )
+            error_log('No fue posible liberar el bloqueo de captura rápida.');
+    }
+
+    protected function beginQuickScan()
+    {
+        $this->pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+        $this->pdo->beginTransaction();
+    }
+
+    protected function quickScanNumberExists($number)
+    {
+        $stmt = $this->pdo->prepare("SELECT id FROM entradas WHERE UPPER(numero) = UPPER(?) LIMIT 1 FOR UPDATE");
+        $stmt->execute([$number]);
+        return $stmt->fetchColumn() !== false;
+    }
+
+    public function storeQuickScan($consolidatedId, $number, $observation, array $session)
+    {
+        if( !is_string($number) || !is_string($observation) || !ctype_digit((string) $consolidatedId) || (int) $consolidatedId < 1 )
+            throw new \InvalidArgumentException('Datos de escaneo no válidos.');
+        $number = trim($number);
+        $observation = trim($observation);
+        $storedNumber = htmlspecialchars($number, ENT_QUOTES, 'UTF-8');
+        if( $number === '' || preg_match('/[\x00-\x1f\x7f]/', $number) || mb_strlen($storedNumber, 'UTF-8') > 48 )
+            throw new \InvalidArgumentException('El número de entrada debe tener entre 1 y 48 caracteres válidos.');
+        if( mb_strlen($observation, 'UTF-8') > 2000 )
+            throw new \InvalidArgumentException('La observación no puede exceder 2000 caracteres.');
+
+        $this->lockQuickScan();
+        try {
+            $this->beginQuickScan();
+            $stmt = $this->pdo->prepare("SELECT cs.id, cs.cliente_id FROM consolidados cs
+                INNER JOIN clientes c ON c.id = cs.cliente_id
+                WHERE cs.id = ? AND cs.cerrado_at IS NULL AND c.captura_rapida = 1 AND c.deleted_at IS NULL");
+            $stmt->execute([(int) $consolidatedId]);
+            $consolidated = $stmt->fetch(\PDO::FETCH_OBJ);
+            if( !$consolidated )
+                throw new \InvalidArgumentException('El consolidado no está abierto o el cliente no tiene habilitada la captura rápida.');
+
+            if( $this->quickScanNumberExists($storedNumber) )
+                throw new \InvalidArgumentException('Este número de entrada ya existe en el sistema.');
+
+            $data = [
+                'numero' => $storedNumber,
+                'alias_cliente_numero' => 0,
+                'cliente_id' => $consolidated->cliente_id,
+                'consolidado_id' => $consolidated->id,
+                'en_bodega_usa_by' => $session['type'] === 'bodega_usa' ? $session['id'] : null,
+                'en_bodega_mex_by' => $session['type'] === 'bodega_mex' ? $session['id'] : null,
+                'creado_by' => $session['id'],
+                'actualizado_by' => $session['id'],
+            ];
+            if( $observation !== '' )
+                $data['observaciones'] = json_encode([[
+                    'observacion' => $observation,
+                    'creado_at' => DATETIME_NOW,
+                    'nombre' => $session['name'],
+                    'usuario' => $session['id'],
+                ]], JSON_THROW_ON_ERROR);
+
+            $entryId = $this->store($data);
+            if( !$entryId )
+                throw new \RuntimeException('No fue posible guardar la entrada.');
+            foreach( [new Remitter, new Addressee] as $model )
+                if( !$model->store(['entrada_id' => $entryId, 'actualizado_by' => $session['id']]) )
+                    throw new \RuntimeException('No fue posible guardar los datos auxiliares de la entrada.');
+            $measures = (new Measure)->storeMeasures([], $entryId, $session);
+            if( count($measures) !== count(config('stages')) || in_array(false, $measures, true) )
+                throw new \RuntimeException('No fue posible guardar las etapas de medidas.');
+            $this->pdo->commit();
+            if( $observation !== '' )
+                ActivityLog::recordObservation($entryId, $storedNumber, $observation);
+            return $entryId;
+        } catch( \Throwable $exception ) {
+            if( $this->pdo->inTransaction() )
+                $this->pdo->rollBack();
+            throw $exception;
+        } finally {
+            $this->unlockQuickScan();
+        }
+    }
     
     public function allWithRelations($order = 'DESC')
     {

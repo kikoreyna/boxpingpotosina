@@ -66,6 +66,10 @@
                 <textarea name="notas" rows="5" class="form-control"></textarea>
             </div>
 
+            <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" id="captura_rapida" name="captura_rapida" value="1">
+                <label class="form-check-label" for="captura_rapida">Permitir escaneo rápido de cajas en consolidados</label>
+            </div>
             <button class="btn btn-success" type="submit">Guardar cliente</button>
             <a href="<?= url('clientes') ?>" class="btn btn-secondary">Cancelar</a>
         </form>

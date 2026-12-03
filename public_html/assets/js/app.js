@@ -91,10 +91,9 @@ $(function () {
         })
         .done( function (response) {
             let saved = JSON.parse(response.saved)
-            let li = `<li class="list-group-item list-group-item-action">
-                        <span class="d-block">${saved.observacion}</span>
-                        <small class="text-secondary">${saved.nombre} | ${saved.creado_at}</small>
-                      </li>`
+            let li = $('<li class="list-group-item list-group-item-action">')
+            li.append($('<span class="d-block">').text(saved.observacion))
+            li.append($('<small class="text-secondary">').text(`${saved.nombre} | ${saved.creado_at}`))
             $('#observations-content').prepend(li)
             $this.trigger('reset')
         })

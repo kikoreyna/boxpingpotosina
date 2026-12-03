@@ -2,6 +2,10 @@
 <?php $template->insert('partials/alert') ?>
 <?php $template->insert('partials/validation') ?>
 
+<?php if( $consolidated && !empty($consolidated->cliente_captura_rapida) && is_null($consolidated->cerrado_at) && is_null($consolidated->cliente_deleted_at) ): ?>
+<p><a href="<?= url('entradas/escanear/'.$consolidated->id) ?>" class="btn btn-success">Escaneo rápido de cajas</a></p>
+<?php endif ?>
+
 <?php if( $consolidated_alert ): ?>
 <div class="alert alert-danger" role="alert">
     <h4 class="alert-heading lead">Número de consolidado no existe</h4>
