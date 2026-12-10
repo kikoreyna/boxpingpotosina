@@ -19,6 +19,7 @@
                         <th class="border-0 pl-3">NOMBRE</th>
                         <th class="border-0">EMAIL</th>
                         <th class="border-0">TIPO</th>
+                        <th class="border-0">ESTADO</th>
                         <th class="border-0"></th>
                     </tr>
                 </thead>
@@ -28,6 +29,13 @@
                         <td class='pl-3'><?= $user->nombre ?> </td>
                         <td><?= $user->email ?></td>
                         <td><?= ucfirst( str_replace('_', ' ', $user->tipo) ) ?></td>
+                        <td>
+                            <?php if( $user->tipo === 'documentador' ): ?>
+                            <span class="badge <?= (int) $user->activo === 1 ? 'badge-success' : 'badge-secondary' ?>">
+                                <?= (int) $user->activo === 1 ? 'Activo' : 'Inactivo' ?>
+                            </span>
+                            <?php else: ?>—<?php endif ?>
+                        </td>
                         <td class="text-right pr-3">
                             <a href="<?= url('usuarios/editar/'.$user->id) ?>" class="btn btn-sm btn-warning">
                                 <i class="fas fa-pencil-alt"></i>

@@ -475,7 +475,7 @@ class EntryController extends \System\Core\Controller
         $user_type = session_get('user','type');
 
         $open_tasks = (new \Models\Task)->openForEntry($entry->id);
-        $documenters = is_admin() ? (new User)->where('tipo', '=', 'documentador') : [];
+        $documenters = is_admin() ? (new User)->activeDocumenters() : [];
 
         $coveragePostal = trim((string) $entry->destinatario_postal);
         $coverageError = '';

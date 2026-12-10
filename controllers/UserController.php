@@ -100,6 +100,18 @@ class UserController extends Controller {
             'email'    => $this->request->get('email'),
         ];
 
+        $post = $this->request->all();
+        if( $user->tipo === 'documentador' && $this->request->get('tipo') === 'documentador' )
+        {
+            if( isset($post['activo']) && (!is_scalar($post['activo']) || (string) $post['activo'] !== '1') )
+            {
+                $this->message(['danger', 'Estado de documentador inválido']);
+                return back();
+            }
+
+            $data['activo'] = isset($post['activo']) ? 1 : 0;
+        }
+
         if( !$this->request->isEmpty('password') && !$this->request->isEmpty('confirmar') )
             $data['password'] = Auth::hashToSign( $this->request->get('confirmar') );
 

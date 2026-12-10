@@ -18,7 +18,10 @@
     <i class="fas fa-tasks"></i> Tareas pendientes de revisión:
     <ul class="mb-0">
         <?php foreach($open_tasks as $open_task): ?>
-        <li><strong><?= $open_task->usuario_nombre ?></strong> — <?= htmlspecialchars($open_task->descripcion) ?></li>
+        <li class="<?= !empty($open_task->atrasada) ? 'text-danger font-weight-bold' : '' ?>">
+            <strong><?= $open_task->usuario_nombre ?></strong> — <?= htmlspecialchars($open_task->descripcion) ?>
+            <?php if( !empty($open_task->atrasada) ): ?><span>(más de 3 días pendiente)</span><?php endif ?>
+        </li>
         <?php endforeach ?>
     </ul>
 </div>

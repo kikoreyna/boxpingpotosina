@@ -53,9 +53,9 @@ class TaskController extends Controller {
         }
 
         $user = (new User)->find($this->request->get('documentador'));
-        if( !is_object($user) || $user->tipo !== 'documentador' )
+        if( !is_object($user) || $user->tipo !== 'documentador' || (int) $user->activo !== 1 )
         {
-            $this->message(['danger', 'Seleccione un usuario documentador válido']);
+            $this->message(['danger', 'Seleccione un documentador activo válido']);
             return back();
         }
 
@@ -79,6 +79,82 @@ class TaskController extends Controller {
                       : ['danger', 'Error al asignar la tarea'];
         $this->message($msg);
         return back();
+    }
+
+    public function edit($id = null)
+    {
+        if( !$this->isAdmin() || !is_numeric($id) )
+            return redirect('tareas');
+
+        $model = new Task;
+        $task = $model->find($id);
+        if( !is_object($task) || $task->estatus !== 'pendiente' )
+            return redirect('tareas');
+
+        $documenters = $this->documenters();
+        $entry = (new Entry)->find($task->entrada_id);
+        if( !is_object($entry) )
+            return redirect('tareas');
+
+        return view('task/edit', compact('task', 'documenters', 'entry'));
+    }
+
+    public function update($id = null)
+    {
+        if( !$this->isAdmin() || !is_numeric($id) )
+            return redirect('tareas');
+
+        $model = new Task;
+        $task = $model->find($id);
+        if( !is_object($task) || $task->estatus !== 'pendiente' )
+            return redirect('tareas');
+
+        $post = $this->request->all();
+        if( !isset($post['descripcion']) || !is_string($post['descripcion'])
+            || !isset($post['documentador']) || !is_scalar($post['documentador']) )
+        {
+            $this->message(['danger', 'Indique una tarea y seleccione un documentador válido']);
+            return back();
+        }
+
+        $validated = $this->validate($post, [
+            'documentador' => 'required',
+            'descripcion'  => 'required',
+        ]);
+        if( $validated !== true )
+            return $validated;
+
+        $description = mb_substr(trim($this->request->get('descripcion')), 0, 255);
+        if( $description === '' )
+        {
+            $this->message(['danger', 'Indique la necesidad de la tarea']);
+            return back();
+        }
+
+        $user = (new User)->find($this->request->get('documentador'));
+        if( !is_object($user) || $user->tipo !== 'documentador' || (int) $user->activo !== 1 )
+        {
+            $this->message(['danger', 'Seleccione un documentador activo válido']);
+            return back();
+        }
+
+        if( $model->openDuplicateExcept($task->entrada_id, $user->id, $description, $task->id) )
+        {
+            $entry = (new Entry)->find($task->entrada_id, 'id');
+            $entryNumber = is_object($entry) ? $entry->numero : $task->entrada_id;
+            $this->message(['warning', "{$user->nombre} ya tiene pendiente esa misma tarea en la entrada {$entryNumber}"]);
+            return back();
+        }
+
+        $updated = $model->update([
+            'usuario_id'  => $user->id,
+            'descripcion' => $description,
+        ], $task->id);
+
+        $this->message($updated !== false
+            ? ['success', 'Tarea actualizada']
+            : ['danger', 'Error al actualizar la tarea']);
+        return redirect('tareas');
     }
 
     public function complete($id = null)
@@ -123,6 +199,6 @@ class TaskController extends Controller {
 
     private function documenters()
     {
-        return (new User)->where('tipo', '=', 'documentador');
+        return (new User)->activeDocumenters();
     }
 }

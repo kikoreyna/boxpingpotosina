@@ -151,6 +151,8 @@ return [
     // Tareas
     'tareas' => 'TaskController:index',
     'tareas/guardar' => 'TaskController:store',
+    'tareas/editar/' => 'TaskController:edit',
+    'tareas/actualizar/' => 'TaskController:update',
     'tareas/completar/' => 'TaskController:complete',
     'tareas/eliminar/' => 'TaskController:delete',
 

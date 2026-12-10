@@ -54,6 +54,7 @@ namespace {
         'id' => 3, 'entrada_id' => 10, 'entrada_numero' => '<GUIA-10>',
         'descripcion' => 'Revisar <dirección>', 'created_at' => '2026-01-01',
         'asignado_por_nombre' => 'Administrador',
+        'atrasada' => 1,
     ]];
     $html = renderMainLayout();
     verify(\Models\Task::$calls === [[
@@ -63,6 +64,8 @@ namespace {
     verify(strpos($html, 'Mis entradas pendientes de revisión') !== false
         && strpos($html, '/entradas/mostrar/10') !== false
         && strpos($html, 'Revisar &lt;dirección&gt;') !== false
+        && strpos($html, 'table-danger') !== false
+        && strpos($html, 'Más de 3 días pendiente') !== false
         && strpos($html, '/tareas/completar/3') !== false,
         'Las pantallas deben mostrar las tareas del documentador con enlaces y texto seguro.');
 

@@ -20,6 +20,13 @@
                     <?php endif; endforeach ?>
                 </select>
             </div>
+            <?php if( $user->tipo === 'documentador' ): ?>
+            <div class="form-group form-check">
+                <input type="checkbox" name="activo" value="1" class="form-check-input" id="usuarioActivo" <?= (int) $user->activo === 1 ? 'checked' : '' ?>>
+                <label class="form-check-label" for="usuarioActivo">Documentador activo</label>
+                <small class="form-text text-muted">Solo los documentadores activos aparecen al asignar guías.</small>
+            </div>
+            <?php endif ?>
             <div class="form-group">
                 <label for="">Email</label>
                 <input name="email" value="<?= $user->email ?>" type="email" class="form-control" placeholder="Correo electrónico" required>

@@ -19,6 +19,7 @@ class Task extends Model
         $concat = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 
         $query = "SELECT t.*, e.numero AS 'entrada_numero', e.consolidado_id AS 'consolidado_id',
+                    CASE WHEN t.estatus = 'pendiente' AND t.created_at < DATE_SUB(NOW(), INTERVAL 3 DAY) THEN 1 ELSE 0 END AS 'atrasada',
                     u.nombre AS 'usuario_nombre', a.nombre AS 'asignado_por_nombre'
                 FROM {$this->table} AS t
                 INNER JOIN entradas AS e ON e.id = t.entrada_id
@@ -42,9 +43,28 @@ class Task extends Model
         return (bool) $stmt->fetch();
     }
 
+    public function openDuplicateExcept($entry_id, $user_id, $description, $task_id)
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT id FROM {$this->table}
+            WHERE entrada_id = :entry AND usuario_id = :user AND descripcion = :description
+                AND estatus = 'pendiente' AND id <> :task
+            LIMIT 1"
+        );
+        $stmt->execute([
+            ':entry' => $entry_id,
+            ':user' => $user_id,
+            ':description' => $description,
+            ':task' => $task_id,
+        ]);
+        return (bool) $stmt->fetch();
+    }
+
     public function openForEntry($entry_id)
     {
-        $query = "SELECT t.*, u.nombre AS 'usuario_nombre'
+        $query = "SELECT t.*,
+                    CASE WHEN t.created_at < DATE_SUB(NOW(), INTERVAL 3 DAY) THEN 1 ELSE 0 END AS 'atrasada',
+                    u.nombre AS 'usuario_nombre'
                 FROM {$this->table} AS t
                 INNER JOIN usuarios AS u ON u.id = t.usuario_id
                 WHERE t.entrada_id = " . (int) $entry_id . " AND t.estatus = 'pendiente'

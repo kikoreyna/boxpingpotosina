@@ -71,7 +71,7 @@
             </thead>
             <tbody>
                 <?php foreach($tasks as $task): ?>
-                <tr>
+                <tr class="<?= !empty($task->atrasada) ? 'table-danger' : '' ?>">
                     <td class="pl-3"><a href="<?= url('entradas/mostrar/'.$task->entrada_id) ?>"><?= $task->entrada_numero ?></a></td>
                     <td><?= htmlspecialchars($task->descripcion) ?></td>
                     <?php if( $is_admin ): ?><td><?= $task->usuario_nombre ?></td><?php endif ?>
@@ -79,7 +79,9 @@
                     <td><?= $task->created_at ?></td>
                     <td>
                         <?php if( $task->estatus === 'pendiente' ): ?>
-                        <span class="badge badge-warning">Pendiente de revisión</span>
+                        <span class="badge <?= !empty($task->atrasada) ? 'badge-danger' : 'badge-warning' ?>">
+                            <?= !empty($task->atrasada) ? 'Más de 3 días pendiente' : 'Pendiente de revisión' ?>
+                        </span>
                         <?php else: ?>
                         <span class="badge badge-success">Completada</span>
                         <small class="text-muted"><?= $task->completado_at ?></small>
@@ -92,6 +94,9 @@
                         </form>
                         <?php endif ?>
                         <?php if( $is_admin ): ?>
+                        <?php if( $task->estatus === 'pendiente' ): ?>
+                        <a href="<?= url('tareas/editar/'.$task->id) ?>" class="btn btn-sm btn-warning" title="Editar o reasignar tarea"><i class="fas fa-pencil-alt"></i></a>
+                        <?php endif ?>
                         <form action="<?= url('tareas/eliminar/'.$task->id) ?>" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar esta tarea?')">
                             <button type="submit" class="btn btn-sm btn-danger" title="Eliminar tarea"><i class="fas fa-trash"></i></button>
                         </form>

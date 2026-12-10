@@ -346,6 +346,7 @@ CREATE TABLE `usuarios` (
   `email` varchar(48) COLLATE utf8mb4_bin NOT NULL,
   `password` varchar(72) COLLATE utf8mb4_bin NOT NULL,
   `tipo` enum('administrador','documentador','bodega_usa','bodega_mex','cliente') COLLATE utf8mb4_bin NOT NULL,
+  `activo` tinyint(1) NOT NULL DEFAULT '1',
   `created_at` datetime NOT NULL,
   `updated_at` datetime NOT NULL
 ) ENGINE=MyISAM DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
